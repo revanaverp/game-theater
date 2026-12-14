@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Misi 2: Mengatur Posisi Aktor (Blocking) — Theater Director</title>
+    <title>Misi 2: Mengatur Posisi Aktor (Blocking) — Di Balik Tirai</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -11,6 +11,7 @@
     <style>
         .font-theater { font-family: 'Cinzel', Georgia, serif; }
         .font-sans-ui { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
+        .actor-node { touch-action: none; user-select: none; }
     </style>
 </head>
 <body class="font-sans-ui min-h-screen bg-[#080a0f] text-slate-100 flex flex-col md:flex-row selection:bg-amber-400 selection:text-slate-950">
@@ -18,17 +19,79 @@
     @php
         $isCompleted = $misi2->status === 'completed';
         $initialSelected = old('option', $selectedCode ?? 'C');
+        $initialA1X = (int) old('actor1_x', $actors[0]['x'] ?? 50);
+        $initialA1Y = (int) old('actor1_y', $actors[0]['y'] ?? 24);
+        $initialA2X = (int) old('actor2_x', $actors[1]['x'] ?? 26);
+        $initialA2Y = (int) old('actor2_y', $actors[1]['y'] ?? 76);
+        $initialA3X = (int) old('actor3_x', $actors[2]['x'] ?? 74);
+        $initialA3Y = (int) old('actor3_y', $actors[2]['y'] ?? 76);
+        $initialFormationName = old('formation_name', $savedAnswer['option_name'] ?? ($presets[$initialSelected]['name'] ?? 'Segitiga'));
+        $initialBadgeLabel = $savedAnswer['badge_label'] ?? ($presets[$initialSelected]['badge_label'] ?? 'Opsi C: Segitiga Seimbang');
     @endphp
 
-    @include('siswa.partials.sidebar', ['activeMenu' => 'misi'])
+    <!-- SIDEBAR NAVIGASI KIRI (3 MENU UTAMA + LOGOUT) -->
+    <aside class="w-full md:w-24 bg-[#0d1320] border-b md:border-b-0 md:border-r border-slate-800/80 flex md:flex-col items-center justify-between px-4 py-3 md:py-6 shrink-0 z-30">
+        <!-- Logo Topeng Teater -->
+        <a href="{{ route('siswa.dashboard') }}" class="w-11 h-11 rounded-xl bg-amber-500/10 border border-amber-400/40 flex items-center justify-center text-amber-400 shadow-inner hover:bg-amber-500/20 transition" title="Kembali ke Dashboard">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 5.5C4 4.67 4.67 4 5.5 4h13c.83 0 1.5.67 1.5 1.5v6.25c0 4.55-3.58 8.25-8 8.25s-8-3.7-8-8.25V5.5Z"/>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8.5 10h.01M15.5 10h.01M9 14.25c.85 1 1.9 1.5 3 1.5s2.15-.5 3-1.5"/>
+            </svg>
+        </a>
+
+        <!-- Menu Navigasi Tengah (Dashboard, Misi 1–4, Hasil & Refleksi) -->
+        <nav class="flex md:flex-col items-center gap-2 md:gap-5 md:my-auto">
+            <!-- Dashboard -->
+            <a href="{{ route('siswa.dashboard') }}"
+               class="flex flex-col items-center justify-center px-3 py-2 rounded-xl text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 text-[11px] text-center transition">
+                <svg class="w-5 h-5 mb-1" fill="currentColor" viewBox="0 0 20 20">
+                    <path d="M5 3a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2V5a2 2 0 00-2-2H5zM5 11a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2v-2a2 2 0 00-2-2H5zM11 5a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V5zM11 13a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>
+                </svg>
+                <span>Dashboard</span>
+            </a>
+
+            <!-- Misi 1-4 (Aktif) -->
+            <a href="{{ route('siswa.misi2') }}"
+               class="relative flex flex-col items-center justify-center px-2.5 py-2 rounded-xl bg-amber-400/10 text-[#f2c95c] font-semibold text-[11px] text-center leading-tight transition">
+                <span class="hidden md:block absolute -left-4 top-2 bottom-2 w-1 rounded-r bg-[#f2c95c]"></span>
+                <svg class="w-5 h-5 mb-1" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.91 11.672a.375.375 0 0 1 0 .656l-5.603 3.113a.375.375 0 0 1-.557-.328V8.887c0-.286.307-.466.557-.327l5.603 3.112Z"/>
+                </svg>
+                <span>Misi 1–4</span>
+            </a>
+
+            <!-- Hasil & Refleksi -->
+            <a href="{{ route('siswa.hasil') }}"
+               class="flex flex-col items-center justify-center px-2.5 py-2 rounded-xl text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 text-[11px] text-center leading-tight transition">
+                <svg class="w-5 h-5 mb-1" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>
+                </svg>
+                <span>Hasil &amp;<br class="hidden md:inline"> Refleksi</span>
+            </a>
+        </nav>
+
+        <!-- Tombol Logout -->
+        <form action="{{ route('siswa.logout') }}" method="POST">
+            @csrf
+            <button type="submit"
+                title="Keluar dari akun"
+                class="flex flex-col items-center justify-center px-3 py-2 rounded-xl text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/30 text-[11px] font-medium transition cursor-pointer">
+                <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9"/>
+                </svg>
+                <span>Logout</span>
+            </button>
+        </form>
+    </aside>
 
     <!-- KONTEN UTAMA KANAN -->
     <div class="flex-1 flex flex-col min-w-0">
 
-        <!-- TOP HEADER BAR DENGAN STEPPER 4 MISI -->
+        <!-- TOP HEADER BAR DENGAN STEPPER 4 MISI (TANPA SKOR OTOMATIS) -->
         <header class="min-h-[80px] bg-[#0b101b]/95 border-b border-slate-800/80 px-6 md:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4">
             <a href="{{ route('siswa.dashboard') }}" class="font-theater text-lg md:text-xl font-bold tracking-wider text-[#f2c95c]">
-                THEATER DIRECTOR
+                DI BALIK TIRAI
             </a>
 
             <!-- Stepper Progress Misi 1 - 4 -->
@@ -71,17 +134,22 @@
                 </div>
             </div>
 
-            <!-- Kanan Header: Tombol Petunjuk & Skor -->
+            <!-- Kanan Header: Tombol Petunjuk & Status Mode Bebas -->
             <div class="flex items-center gap-3">
+                <button type="button" id="openHintModal"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#151e30] hover:bg-[#1c2840] border border-slate-700 text-slate-200 text-xs font-medium transition cursor-pointer">
+                    <span class="text-amber-400">💡</span>
+                    <span>Petunjuk</span>
+                </button>
 
                 <div class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#151e30] border border-amber-400/40 text-amber-300 font-semibold text-xs">
-                    <span class="text-amber-400">✪</span>
-                    <span>SKOR: {{ number_format($session->total_score) }} pts</span>
+                    <span class="text-amber-400">✦</span>
+                    <span>Rancangan #{{ $session->session_number }} • Mode Bebas</span>
                 </div>
             </div>
         </header>
 
-        <!-- Alert Jika Siswa Mencoba Melompat ke Misi 3 atau Mengirim Ulang -->
+        <!-- Alert Validasi / Proteksi Misi -->
         @if ($errors->has('mission_lock'))
             <div class="max-w-7xl w-full mx-auto px-6 md:px-8 pt-5">
                 <div class="px-4 py-3 rounded-xl bg-amber-500/10 border border-amber-400/40 text-amber-200 text-xs md:text-sm flex items-center gap-2.5">
@@ -91,19 +159,10 @@
             </div>
         @endif
 
-        @if (session('info'))
-            <div class="max-w-7xl w-full mx-auto px-6 md:px-8 pt-5">
-                <div class="px-4 py-3 rounded-xl bg-sky-500/10 border border-sky-400/40 text-sky-200 text-xs md:text-sm flex items-center gap-2.5">
-                    <span>ℹ️</span>
-                    <span>{{ session('info') }}</span>
-                </div>
-            </div>
-        @endif
-
         <!-- MAIN WORKSPACE MISI 2 (2 KOLOM) -->
         <main class="flex-1 p-6 md:p-8 max-w-7xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
 
-            <!-- PANEL KIRI (6 Kolom): PRATINJAU POSISI AKTOR DI PANGGUNG -->
+            <!-- PANEL KIRI (6 Kolom): PRATINJAU POSISI AKTOR DI PANGGUNG (BISA DIGESER BEBAS) -->
             <section class="lg:col-span-6 rounded-2xl bg-[#111927] border border-slate-800/90 p-6 flex flex-col justify-between shadow-xl">
                 <!-- Baris Tag STEAM & Area Panggung -->
                 <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
@@ -133,14 +192,14 @@
                          style="clip-path: polygon(25% 0%, 75% 0%, 96% 100%, 4% 100%);"></div>
 
                     <div class="px-9 py-5">
-                        <!-- Header Pratinjau Panggung Depan & Badge Opsi Aktif -->
+                        <!-- Header Pratinjau Panggung Depan & Badge Formasi Aktif -->
                         <div class="flex flex-wrap items-center justify-between gap-2 mb-4 z-10 relative">
                             <span class="text-xs font-medium text-slate-400">
                                 Pratinjau Panggung Depan
                             </span>
                             <span id="stageFormationBadge"
                                   class="px-3.5 py-1 rounded-full bg-amber-400/15 border border-amber-400/50 text-[#f2c95c] text-xs font-semibold transition">
-                                Opsi C: Segitiga Seimbang
+                                {{ $initialBadgeLabel }}
                             </span>
                         </div>
 
@@ -163,24 +222,26 @@
                             </div>
 
                             <!-- Grid 9 Zona & Layer Aktor Interaktif -->
-                            <div class="relative flex-1 rounded-xl border border-slate-700/70 bg-[#0d1322]/75 overflow-hidden"
+                            <div id="blockingStageGrid"
+                                 class="relative flex-1 rounded-xl border border-slate-700/70 bg-[#0d1322]/75 overflow-hidden"
                                  style="background-image: linear-gradient(to right, rgba(148,163,184,0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(148,163,184,0.08) 1px, transparent 1px); background-size: 33.333% 33.333%;">
 
                                 <!-- Garis SVG Menghubungkan 3 Aktor -->
                                 <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">
                                     <polygon id="actorPolygon"
-                                             points="50,24 26,76 74,76"
+                                             points="{{ $initialA1X }},{{ $initialA1Y }} {{ $initialA2X }},{{ $initialA2Y }} {{ $initialA3X }},{{ $initialA3Y }}"
                                              fill="rgba(242, 201, 92, 0.06)"
                                              stroke="#f2c95c"
                                              stroke-width="0.65"
                                              stroke-dasharray="2,2" />
                                 </svg>
 
-                                <!-- AKTOR 1 -->
+                                <!-- AKTOR 1 (Dapat Digeser Bebas) -->
                                 <div id="actorNode1"
-                                     style="left: 50%; top: 24%;"
-                                     class="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center transition-all duration-300 z-10">
-                                    <div class="w-10 h-10 rounded-full bg-[#1a2438] border-2 border-[#f2c95c] shadow-[0_0_15px_rgba(242,201,92,0.3)] flex items-center justify-center text-amber-300">
+                                     data-actor="1"
+                                     style="left: {{ $initialA1X }}%; top: {{ $initialA1Y }}%;"
+                                     class="actor-node absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center z-10 cursor-grab active:cursor-grabbing group">
+                                    <div class="w-10 h-10 rounded-full bg-[#1a2438] border-2 border-[#f2c95c] shadow-[0_0_15px_rgba(242,201,92,0.3)] flex items-center justify-center text-amber-300 group-hover:scale-110 transition-transform">
                                         <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
                                             <path d="M12 12a4.5 4.5 0 1 0-4.5-4.5A4.5 4.5 0 0 0 12 12Zm0 2.25c-3.03 0-9 1.52-9 4.5V21h18v-2.25c0-2.98-5.97-4.5-9-4.5Z"/>
                                         </svg>
@@ -190,11 +251,12 @@
                                     </span>
                                 </div>
 
-                                <!-- AKTOR 2 -->
+                                <!-- AKTOR 2 (Dapat Digeser Bebas) -->
                                 <div id="actorNode2"
-                                     style="left: 26%; top: 76%;"
-                                     class="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center transition-all duration-300 z-10">
-                                    <div class="w-10 h-10 rounded-full bg-[#1a2438] border-2 border-[#f2c95c] shadow-[0_0_15px_rgba(242,201,92,0.3)] flex items-center justify-center text-amber-300">
+                                     data-actor="2"
+                                     style="left: {{ $initialA2X }}%; top: {{ $initialA2Y }}%;"
+                                     class="actor-node absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center z-10 cursor-grab active:cursor-grabbing group">
+                                    <div class="w-10 h-10 rounded-full bg-[#1a2438] border-2 border-[#f2c95c] shadow-[0_0_15px_rgba(242,201,92,0.3)] flex items-center justify-center text-amber-300 group-hover:scale-110 transition-transform">
                                         <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
                                             <path d="M12 12a4.5 4.5 0 1 0-4.5-4.5A4.5 4.5 0 0 0 12 12Zm0 2.25c-3.03 0-9 1.52-9 4.5V21h18v-2.25c0-2.98-5.97-4.5-9-4.5Z"/>
                                         </svg>
@@ -204,11 +266,12 @@
                                     </span>
                                 </div>
 
-                                <!-- AKTOR 3 -->
+                                <!-- AKTOR 3 (Dapat Digeser Bebas) -->
                                 <div id="actorNode3"
-                                     style="left: 74%; top: 76%;"
-                                     class="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center transition-all duration-300 z-10">
-                                    <div class="w-10 h-10 rounded-full bg-[#1a2438] border-2 border-[#f2c95c] shadow-[0_0_15px_rgba(242,201,92,0.3)] flex items-center justify-center text-amber-300">
+                                     data-actor="3"
+                                     style="left: {{ $initialA3X }}%; top: {{ $initialA3Y }}%;"
+                                     class="actor-node absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center z-10 cursor-grab active:cursor-grabbing group">
+                                    <div class="w-10 h-10 rounded-full bg-[#1a2438] border-2 border-[#f2c95c] shadow-[0_0_15px_rgba(242,201,92,0.3)] flex items-center justify-center text-amber-300 group-hover:scale-110 transition-transform">
                                         <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
                                             <path d="M12 12a4.5 4.5 0 1 0-4.5-4.5A4.5 4.5 0 0 0 12 12Zm0 2.25c-3.03 0-9 1.52-9 4.5V21h18v-2.25c0-2.98-5.97-4.5-9-4.5Z"/>
                                         </svg>
@@ -237,50 +300,61 @@
                 <!-- Catatan Bawah Panel Kiri -->
                 <div class="mt-4 px-4 py-2.5 rounded-xl bg-[#0d1422] border border-slate-800/90 flex items-center gap-2 text-xs text-slate-400">
                     <span class="text-amber-400">ⓘ</span>
-                    <span>Pratinjau posisi aktor otomatis menyesuaikan pilihan tata letak huruf yang dipilih (tanpa drag-and-drop).</span>
+                    <span>Pilih template huruf (A–H) di kanan sebagai titik awal, atau <strong class="text-slate-200">seret &amp; geser langsung ikon Aktor 1–3</strong> di atas panggung secara bebas.</span>
                 </div>
             </section>
 
-            <!-- PANEL KANAN (6 Kolom): SOAL MISI 2, 8 PILIHAN TATA LETAK (A-H) & FEEDBACK -->
+            <!-- PANEL KANAN (6 Kolom): BRIEF MISI 2, 8 TEMPLATE TATA LETAK (A-H) & KONFIRMASI KUSTOMISASI -->
             <section class="lg:col-span-6 rounded-2xl bg-[#111927] border border-slate-800/90 p-6 flex flex-col justify-between shadow-xl">
                 <div>
                     <!-- Judul Misi -->
                     <div class="flex items-center gap-2 mb-3">
                         <span class="w-2 h-2 rounded-full bg-[#f2c95c]"></span>
                         <h2 class="text-xs md:text-sm font-bold tracking-wider uppercase text-[#f2c95c]">
-                            MISI 2 — MENGATUR POSISI AKTOR (BLOCKING)
+                            {{ $brief['title'] }}
                         </h2>
                     </div>
 
-                    <!-- Teks Pertanyaan -->
+                    <!-- Teks Brief Skenario -->
                     <p class="text-xs md:text-sm text-slate-200 leading-relaxed mb-5">
-                        Tiga aktor sedang berdialog penting. Pilih ilustrasi tata letak posisi aktor (<strong class="text-white">A–H</strong>) dengan <strong class="text-amber-300">komposisi segitiga seimbang</strong> agar seluruh aktor terlihat jelas oleh penonton dan tidak saling menutupi!
+                        {{ $brief['brief_text'] }}
                     </p>
 
-                    <p class="text-xs font-semibold text-slate-400 mb-3">
-                        Pilih Tata Letak Posisi Aktor (A–H):
-                    </p>
+                    <div class="flex items-center justify-between gap-2 mb-3">
+                        <p class="text-xs font-semibold text-slate-400">
+                            Pilih Template Tata Letak Posisi Aktor (A–H):
+                        </p>
+                        <span id="coordReadout" class="text-[11px] text-amber-300/90 font-medium">
+                            A1({{ $initialA1X }}%,{{ $initialA1Y }}%) • A2({{ $initialA2X }}%,{{ $initialA2Y }}%) • A3({{ $initialA3X }}%,{{ $initialA3Y }}%)
+                        </span>
+                    </div>
 
                     <!-- Validasi Error Form -->
-                    @if ($errors->has('option'))
+                    @if ($errors->any() && !$errors->has('mission_lock'))
                         <div class="mb-3 px-3.5 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/40 text-rose-300 text-xs">
-                            {{ $errors->first('option') }}
+                            {{ $errors->first() }}
                         </div>
                     @endif
 
-                    <!-- Form Pilihan Opsi A-H -->
+                    <!-- Form Kustomisasi Opsi A-H + Drag Bebas -->
                     <form action="{{ route('siswa.misi2.submit') }}" method="POST" id="misi2Form">
                         @csrf
                         <input type="hidden" name="option" id="selectedOptionInput" value="{{ $initialSelected }}">
+                        <input type="hidden" name="actor1_x" id="actor1XInput" value="{{ $initialA1X }}">
+                        <input type="hidden" name="actor1_y" id="actor1YInput" value="{{ $initialA1Y }}">
+                        <input type="hidden" name="actor2_x" id="actor2XInput" value="{{ $initialA2X }}">
+                        <input type="hidden" name="actor2_y" id="actor2YInput" value="{{ $initialA2Y }}">
+                        <input type="hidden" name="actor3_x" id="actor3XInput" value="{{ $initialA3X }}">
+                        <input type="hidden" name="actor3_y" id="actor3YInput" value="{{ $initialA3Y }}">
 
-                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
-                            @foreach ($options as $code => $opt)
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+                            @foreach ($presets as $code => $opt)
                                 @php
                                     $isSelectedCard = ($initialSelected === $code);
                                 @endphp
                                 <button type="button"
-                                    {{ $isCompleted ? 'disabled' : '' }}
                                     data-option="{{ $code }}"
+                                    data-name="{{ $opt['name'] }}"
                                     data-badge="{{ $opt['badge_label'] }}"
                                     data-a1x="{{ $opt['actors'][0]['x'] }}"
                                     data-a1y="{{ $opt['actors'][0]['y'] }}"
@@ -288,17 +362,14 @@
                                     data-a2y="{{ $opt['actors'][1]['y'] }}"
                                     data-a3x="{{ $opt['actors'][2]['x'] }}"
                                     data-a3y="{{ $opt['actors'][2]['y'] }}"
-                                    class="blocking-card rounded-xl p-3 border text-center transition flex flex-col items-center justify-between min-h-[104px]
-                                    {{ $isCompleted ? 'cursor-default' : 'cursor-pointer' }}
+                                    class="blocking-card rounded-xl p-3 border text-center transition flex flex-col items-center justify-between min-h-[104px] cursor-pointer
                                     {{ $isSelectedCard ? 'bg-[#1a2438] border-[#f2c95c] shadow-[0_0_18px_rgba(242,201,92,0.16)]' : 'bg-[#151e30] border-slate-800 hover:border-slate-600' }}">
 
                                     <!-- Mini Preview Diagram SVG di dalam Kartu -->
                                     <div class="w-14 h-12 rounded-lg bg-[#0d1322] border border-slate-800/90 flex items-center justify-center mb-2">
                                         <svg class="w-11 h-9" viewBox="0 0 100 100">
-                                            @if ($code === 'C')
-                                                <polygon points="{{ $opt['actors'][0]['x'] }},{{ $opt['actors'][0]['y'] }} {{ $opt['actors'][1]['x'] }},{{ $opt['actors'][1]['y'] }} {{ $opt['actors'][2]['x'] }},{{ $opt['actors'][2]['y'] }}"
-                                                         fill="none" stroke="#f2c95c" stroke-width="3" stroke-dasharray="6,4" />
-                                            @endif
+                                            <polygon points="{{ $opt['actors'][0]['x'] }},{{ $opt['actors'][0]['y'] }} {{ $opt['actors'][1]['x'] }},{{ $opt['actors'][1]['y'] }} {{ $opt['actors'][2]['x'] }},{{ $opt['actors'][2]['y'] }}"
+                                                     fill="none" stroke="{{ $isSelectedCard ? '#f2c95c' : '#64748b' }}" stroke-width="3" stroke-dasharray="6,4" />
                                             @foreach ($opt['actors'] as $dot)
                                                 <circle cx="{{ $dot['x'] }}" cy="{{ $dot['y'] }}" r="8.5"
                                                         fill="{{ $isSelectedCard ? '#f2c95c' : '#cbd5e1' }}" />
@@ -320,42 +391,42 @@
                             @endforeach
                         </div>
 
-                        <!-- Tombol Konfirmasi Jawaban (Disembunyikan jika sudah selesai agar tidak submit berulang) -->
-                        @if (!$isCompleted)
-                            <button type="submit"
-                                class="w-full py-3 px-5 rounded-xl bg-[#1c2840] hover:bg-[#243352] border border-amber-400/50 text-[#f2c95c] font-bold text-xs tracking-wider uppercase transition cursor-pointer mb-4">
-                                {{ $savedAnswer ? 'Konfirmasi Ulang Tata Letak' : 'Konfirmasi Tata Letak Aktor' }}
-                            </button>
-                        @endif
+                        <!-- Nama Formasi Kustom Sutradara -->
+                        <div class="mb-4">
+                            <label for="formationNameInput" class="block text-[11px] font-semibold text-slate-400 mb-1.5">
+                                Nama Formasi Blocking Rancanganmu (Dapat Diedit Bebas):
+                            </label>
+                            <input type="text"
+                                   id="formationNameInput"
+                                   name="formation_name"
+                                   maxlength="80"
+                                   value="{{ $initialFormationName }}"
+                                   placeholder="Contoh: Formasi Segitiga Dialog Utama"
+                                   class="w-full px-3.5 py-2.5 rounded-xl bg-[#151e30] border border-slate-700/80 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-[#f2c95c]">
+                        </div>
+
+                        <!-- Tombol Simpan Tata Letak Blocking (Selalu Bisa Diperbarui Siswa) -->
+                        <button type="submit"
+                            class="w-full py-3 px-5 rounded-xl bg-[#1c2840] hover:bg-[#243352] border border-amber-400/50 text-[#f2c95c] font-bold text-xs tracking-wider uppercase transition cursor-pointer mb-4">
+                            {{ $savedAnswer ? 'Simpan Perubahan Tata Letak Aktor' : 'Simpan Tata Letak Aktor' }}
+                        </button>
                     </form>
 
-                    <!-- KOTAK FEEDBACK HASIL JAWABAN DARI DATABASE -->
+                    <!-- KOTAK STATUS PENYIMPANAN KUSTOMISASI (TANPA SKOR OTOMATIS) -->
                     @if ($savedAnswer)
-                        @if ($savedAnswer['is_correct'])
-                            <div class="rounded-xl bg-emerald-500/10 border border-emerald-500/40 p-4 mb-4">
-                                <div class="flex items-center gap-2 text-emerald-300 font-bold text-xs md:text-sm mb-1.5">
-                                    <span class="w-4 h-4 rounded-full bg-emerald-400 text-slate-950 flex items-center justify-center text-[10px] font-extrabold">✓</span>
-                                    <span>{{ $savedAnswer['feedback_title'] }}</span>
-                                </div>
-                                <p class="text-xs text-emerald-100/90 leading-relaxed">
-                                    {{ $savedAnswer['feedback_message'] }}
-                                </p>
+                        <div class="rounded-xl bg-emerald-500/10 border border-emerald-500/40 p-4 mb-4">
+                            <div class="flex items-center gap-2 text-emerald-300 font-bold text-xs md:text-sm mb-1.5">
+                                <span class="w-4 h-4 rounded-full bg-emerald-400 text-slate-950 flex items-center justify-center text-[10px] font-extrabold">✓</span>
+                                <span>{{ $savedAnswer['feedback_title'] ?? 'Tata Letak Blocking Tersimpan!' }}</span>
                             </div>
-                        @else
-                            <div class="rounded-xl bg-rose-500/10 border border-rose-500/40 p-4 mb-4">
-                                <div class="flex items-center gap-2 text-rose-300 font-bold text-xs md:text-sm mb-1.5">
-                                    <span class="w-4 h-4 rounded-full bg-rose-400 text-slate-950 flex items-center justify-center text-[10px] font-extrabold">!</span>
-                                    <span>{{ $savedAnswer['feedback_title'] }}</span>
-                                </div>
-                                <p class="text-xs text-rose-100/90 leading-relaxed">
-                                    {{ $savedAnswer['feedback_message'] }}
-                                </p>
-                            </div>
-                        @endif
+                            <p class="text-xs text-emerald-100/90 leading-relaxed">
+                                {{ $savedAnswer['feedback_message'] ?? 'Komposisi posisi aktor berhasil disimpan ke portofolio rancanganmu.' }}
+                            </p>
+                        </div>
                     @endif
                 </div>
 
-                <!-- TOMBOL LANJUT KE MISI 3 (Hanya Aktif Jika Misi 2 Sudah Selesai) -->
+                <!-- TOMBOL LANJUT KE MISI 3 (Aktif Setelah Blocking Disimpan) -->
                 <div>
                     @if ($isCompleted)
                         <a href="{{ route('siswa.misi3') }}"
@@ -366,7 +437,7 @@
                     @else
                         <button type="button" disabled
                             class="w-full py-3.5 px-5 rounded-xl bg-slate-800/80 border border-slate-700/80 text-slate-500 font-bold text-xs md:text-sm tracking-wider uppercase cursor-not-allowed flex items-center justify-center gap-2">
-                            <span>🔒 SELESAIKAN MISI 2 UNTUK LANJUT</span>
+                            <span>SIMPAN TATA LETAK UNTUK LANJUT KE MISI 3</span>
                         </button>
                     @endif
                 </div>
@@ -375,44 +446,75 @@
         </main>
     </div>
 
-    <!-- SCRIPT INTERAKTIF PRATINJAU POSISI AKTOR -->
+    <!-- MODAL PETUNJUK MISI 2 -->
+    <div id="hintModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="max-w-md w-full rounded-2xl bg-[#131c2e] border border-amber-400/40 p-6 shadow-2xl">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-sm font-bold uppercase tracking-wider text-[#f2c95c]">💡 Petunjuk Blocking Teater</h3>
+                <button type="button" id="closeHintModal" class="text-slate-400 hover:text-white text-lg cursor-pointer">✕</button>
+            </div>
+            <div class="space-y-2.5 text-xs text-slate-300 leading-relaxed">
+                <p>1. Dalam penyutradaraan panggung (<em>stage blocking</em>), perhatikan <strong>garis pandang penonton (sightline)</strong> agar aktor depan tidak menutupi aktor di belakang.</p>
+                <p>2. Manfaatkan pembagian area <em>Upstage</em> (belakang), <em>Center</em> (tengah), dan <em>Downstage</em> (depan) untuk menciptakan kedalaman ruang visual.</p>
+                <p>3. Kamu bebas memilih template <strong>A–H</strong> sebagai dasar lalu menggeser langsung titik <strong>Aktor 1, 2, dan 3</strong> di atas kanvas panggung.</p>
+            </div>
+            <button type="button" id="closeHintModalBtn"
+                class="mt-5 w-full py-2.5 rounded-xl bg-[#f2c95c] text-slate-950 font-bold text-xs uppercase tracking-wider cursor-pointer">
+                Mengerti
+            </button>
+        </div>
+    </div>
+
+    <!-- SCRIPT INTERAKTIF PRATINJAU & DRAG-DROP BEBAS POSISI AKTOR -->
     <script>
-        const isMissionCompleted = @json($isCompleted);
         const blockingCards = document.querySelectorAll('.blocking-card');
+        const blockingStageGrid = document.getElementById('blockingStageGrid');
         const selectedOptionInput = document.getElementById('selectedOptionInput');
+        const formationNameInput = document.getElementById('formationNameInput');
         const stageFormationBadge = document.getElementById('stageFormationBadge');
-        const actorNode1 = document.getElementById('actorNode1');
-        const actorNode2 = document.getElementById('actorNode2');
-        const actorNode3 = document.getElementById('actorNode3');
+        const coordReadout = document.getElementById('coordReadout');
         const actorPolygon = document.getElementById('actorPolygon');
 
-        function updateBlockingPreview(card) {
-            const code = card.dataset.option;
-            const badgeText = card.dataset.badge;
-            const a1x = card.dataset.a1x;
-            const a1y = card.dataset.a1y;
-            const a2x = card.dataset.a2x;
-            const a2y = card.dataset.a2y;
-            const a3x = card.dataset.a3x;
-            const a3y = card.dataset.a3y;
+        const actorElements = {
+            1: {
+                node: document.getElementById('actorNode1'),
+                xInput: document.getElementById('actor1XInput'),
+                yInput: document.getElementById('actor1YInput'),
+            },
+            2: {
+                node: document.getElementById('actorNode2'),
+                xInput: document.getElementById('actor2XInput'),
+                yInput: document.getElementById('actor2YInput'),
+            },
+            3: {
+                node: document.getElementById('actorNode3'),
+                xInput: document.getElementById('actor3XInput'),
+                yInput: document.getElementById('actor3YInput'),
+            },
+        };
 
-            selectedOptionInput.value = code;
-            stageFormationBadge.textContent = badgeText;
+        function syncStageFromInputs() {
+            const a1x = actorElements[1].xInput.value;
+            const a1y = actorElements[1].yInput.value;
+            const a2x = actorElements[2].xInput.value;
+            const a2y = actorElements[2].yInput.value;
+            const a3x = actorElements[3].xInput.value;
+            const a3y = actorElements[3].yInput.value;
 
-            // Pindahkan posisi ketiga aktor di kanvas panggung
-            actorNode1.style.left = a1x + '%';
-            actorNode1.style.top = a1y + '%';
-            actorNode2.style.left = a2x + '%';
-            actorNode2.style.top = a2y + '%';
-            actorNode3.style.left = a3x + '%';
-            actorNode3.style.top = a3y + '%';
+            actorElements[1].node.style.left = a1x + '%';
+            actorElements[1].node.style.top = a1y + '%';
+            actorElements[2].node.style.left = a2x + '%';
+            actorElements[2].node.style.top = a2y + '%';
+            actorElements[3].node.style.left = a3x + '%';
+            actorElements[3].node.style.top = a3y + '%';
 
-            // Perbarui garis hubung SVG antar aktor
             actorPolygon.setAttribute('points', `${a1x},${a1y} ${a2x},${a2y} ${a3x},${a3y}`);
+            coordReadout.textContent = `A1(${a1x}%,${a1y}%) • A2(${a2x}%,${a2y}%) • A3(${a3x}%,${a3y}%)`;
+        }
 
-            // Perbarui tampilan aktif pada kartu pilihan
+        function setActiveCard(targetCard) {
             blockingCards.forEach(c => {
-                const active = c === card;
+                const active = c === targetCard;
                 c.classList.toggle('bg-[#1a2438]', active);
                 c.classList.toggle('border-[#f2c95c]', active);
                 c.classList.toggle('shadow-[0_0_18px_rgba(242,201,92,0.16)]', active);
@@ -431,17 +533,75 @@
             });
         }
 
-        if (!isMissionCompleted) {
-            blockingCards.forEach(card => {
-                card.addEventListener('click', () => updateBlockingPreview(card));
-            });
-        }
+        blockingCards.forEach(card => {
+            card.addEventListener('click', () => {
+                selectedOptionInput.value = card.dataset.option;
+                formationNameInput.value = card.dataset.name;
+                stageFormationBadge.textContent = card.dataset.badge;
 
-        // Inisialisasi posisi aktor sesuai pilihan awal / tersimpan
-        const initialCard = document.querySelector(`.blocking-card[data-option="${selectedOptionInput.value}"]`);
-        if (initialCard) {
-            updateBlockingPreview(initialCard);
-        }
+                actorElements[1].xInput.value = card.dataset.a1x;
+                actorElements[1].yInput.value = card.dataset.a1y;
+                actorElements[2].xInput.value = card.dataset.a2x;
+                actorElements[2].yInput.value = card.dataset.a2y;
+                actorElements[3].xInput.value = card.dataset.a3x;
+                actorElements[3].yInput.value = card.dataset.a3y;
+
+                setActiveCard(card);
+                syncStageFromInputs();
+            });
+        });
+
+        // Drag & Drop Bebas untuk Aktor 1, 2, dan 3
+        let draggingActorId = null;
+
+        [1, 2, 3].forEach(id => {
+            actorElements[id].node.addEventListener('pointerdown', (e) => {
+                draggingActorId = id;
+                actorElements[id].node.setPointerCapture(e.pointerId);
+            });
+        });
+
+        window.addEventListener('pointermove', (e) => {
+            if (!draggingActorId) return;
+
+            const rect = blockingStageGrid.getBoundingClientRect();
+            let pctX = Math.round(((e.clientX - rect.left) / rect.width) * 100);
+            let pctY = Math.round(((e.clientY - rect.top) / rect.height) * 100);
+
+            pctX = Math.max(10, Math.min(90, pctX));
+            pctY = Math.max(14, Math.min(88, pctY));
+
+            actorElements[draggingActorId].xInput.value = pctX;
+            actorElements[draggingActorId].yInput.value = pctY;
+
+            selectedOptionInput.value = 'CUSTOM';
+            if (!formationNameInput.value || ['Sejajar', 'Diagonal', 'Segitiga', 'Terbalik', 'Melingkar', 'Sisi Kiri', 'Formasi V', 'Asimetris'].includes(formationNameInput.value.trim())) {
+                formationNameInput.value = 'Formasi Kustom Bebas';
+            }
+            stageFormationBadge.textContent = 'Kustom: ' + formationNameInput.value;
+
+            setActiveCard(null);
+            syncStageFromInputs();
+        });
+
+        window.addEventListener('pointerup', () => {
+            draggingActorId = null;
+        });
+
+        formationNameInput.addEventListener('input', () => {
+            const code = selectedOptionInput.value;
+            const label = formationNameInput.value.trim() || 'Formasi Kustom';
+            stageFormationBadge.textContent = code === 'CUSTOM' ? `Kustom: ${label}` : `Opsi ${code}: ${label}`;
+        });
+
+        // Sinkronisasi awal saat halaman dimuat
+        syncStageFromInputs();
+
+        // Kontrol Modal Petunjuk
+        const hintModal = document.getElementById('hintModal');
+        document.getElementById('openHintModal').addEventListener('click', () => hintModal.classList.remove('hidden'));
+        document.getElementById('closeHintModal').addEventListener('click', () => hintModal.classList.add('hidden'));
+        document.getElementById('closeHintModalBtn').addEventListener('click', () => hintModal.classList.add('hidden'));
     </script>
 </body>
 </html>

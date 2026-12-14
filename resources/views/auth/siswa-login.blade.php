@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login Siswa &mdash; Theater Director</title>
+    <title>Login Siswa &mdash; Di Balik Tirai</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -49,14 +49,13 @@
                 </div>
                 <div>
                     <p class="text-[10px] tracking-[0.2em] uppercase text-amber-300/80 font-semibold">STEAM Education Game</p>
-                    <h1 class="font-theater text-lg md:text-xl font-bold tracking-wider text-white">THEATER DIRECTOR</h1>
+                    <h1 class="font-theater text-lg md:text-xl font-bold tracking-wider text-white">Di Balik Tirai</h1>
                 </div>
             </div>
 
             <!-- Konten Utama Tengah Kiri -->
             <div class="relative z-20 my-auto py-8 px-3 md:px-4">
                 <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/80 border border-amber-400/30 text-amber-300 text-xs font-medium mb-5 shadow">
-                    <span>&#127917;</span>
                     <span>Portal Pembelajaran Siswa</span>
                 </div>
 
@@ -71,13 +70,13 @@
                 <!-- Badges 3 Aspek Misi -->
                 <div class="flex flex-wrap gap-2.5">
                     <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900/85 border border-slate-700/80 text-xs font-medium text-slate-200">
-                        <span class="text-amber-400">&#128208;</span> Set Dimension
+                        <span class="text-amber-400">&#9633;</span> Set Dimension
                     </span>
                     <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900/85 border border-slate-700/80 text-xs font-medium text-slate-200">
-                        <span class="text-amber-400">&#129485;</span> Actor Blocking
+                        <span class="text-amber-400">&#9679;</span> Actor Blocking
                     </span>
                     <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900/85 border border-slate-700/80 text-xs font-medium text-slate-200">
-                        <span class="text-amber-400">&#128161;</span> Lighting &amp; Mood
+                        <span class="text-amber-400">&#10022;</span> Lighting &amp; Mood
                     </span>
                 </div>
             </div>
@@ -97,7 +96,7 @@
                     Login Siswa
                 </div>
                 <a href="{{ route('guru.login') }}"
-                   class="py-2 px-4 rounded-full text-slate-400 hover:text-slate-200 font-medium text-xs md:text-sm text-center transition">
+                   class="py-2 px-4 rounded-full text-slate-300 hover:text-white font-medium text-xs md:text-sm text-center transition">
                     Portal Guru
                 </a>
             </div>
@@ -108,10 +107,10 @@
                     SELAMAT DATANG, SUTRADARA
                 </h2>
                 <p class="text-xs md:text-sm text-slate-400 mb-6 leading-relaxed">
-                    Masuk menggunakan akun siswa yang terdaftar untuk melanjutkan misi teatermu.
+                    Masuk menggunakan akun siswa yang terdaftar atau daftar akun baru untuk memulai misi teatermu.
                 </p>
 
-                <!-- Alert Status (misal: setelah logout) -->
+                <!-- Alert Status -->
                 @if (session('status'))
                     <div class="mb-5 px-4 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs md:text-sm">
                         {{ session('status') }}
@@ -214,6 +213,14 @@
                         <span>MASUK KE PANGGUNG</span>
                         <span class="text-xs">&#9654;</span>
                     </button>
+
+                    <!-- Tautan Register Akun Baru -->
+                    <p class="text-center text-xs text-slate-400 pt-1">
+                        Belum punya akun sutradara?
+                        <a href="{{ route('siswa.register') }}" class="text-[#f2c95c] hover:underline font-semibold ml-1">
+                            Daftar sekarang &rarr;
+                        </a>
+                    </p>
                 </form>
             </div>
 

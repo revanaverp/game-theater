@@ -7,6 +7,7 @@ use App\Models\GameSession;
 use App\Models\MissionProgress;
 use App\Models\MissionQuestion;
 use App\Models\Reflection;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -15,71 +16,57 @@ use Illuminate\View\View;
 
 class MissionController extends Controller
 {
-    /**
-     * Daftar opsi jawaban Misi 1 beserta data perhitungan proporsi panggung (10m x 6m = 60 m²).
-     */
-    private function getMisi1Options(): array
+    private function getMisi1Presets(): array
     {
         return [
             'A' => [
                 'code' => 'A',
-                'name' => 'Set Kecil',
-                'dimension' => '3m x 2m (6 m²)',
+                'name' => 'Set Minimalis',
                 'width' => 3,
                 'depth' => 2,
+                'dimension' => '3m x 2m (6 m²)',
                 'area' => 6,
                 'set_percent' => 10,
                 'space_percent' => 90,
-                'is_correct' => false,
-                'feedback_title' => 'Kurang Proporsional! (+0 Poin)',
-                'feedback_message' => 'Ukuran 3m × 2m (6 m²) hanya memakai 10% dari luas panggung (60 m²). Set properti terlalu kecil sehingga panggung terlihat kosong dan latar adegan kurang mendukung.',
+                'description' => 'Fokus pada ruang terbuka luas untuk gerak koreografi dan dialog dinamis.',
             ],
             'B' => [
                 'code' => 'B',
-                'name' => 'Set Sedang',
-                'dimension' => '6m x 4m (24 m²)',
+                'name' => 'Set Proporsional',
                 'width' => 6,
                 'depth' => 4,
+                'dimension' => '6m x 4m (24 m²)',
                 'area' => 24,
                 'set_percent' => 40,
                 'space_percent' => 60,
-                'is_correct' => true,
-                'feedback_title' => 'Tepat Sekali! (+100 Poin)',
-                'feedback_message' => 'Ukuran 6m × 4m (24 m²) hanya menggunakan 40% dari total luas panggung (60 m²), sehingga menyisakan ruang gerak 60% yang aman dan nyaman bagi aktor.',
+                'description' => 'Keseimbangan antara detail latar panggung dan ruang sirkulasi aktor.',
             ],
             'C' => [
                 'code' => 'C',
-                'name' => 'Set Besar',
-                'dimension' => '9m x 5m (45 m²)',
-                'width' => 9,
-                'depth' => 5,
-                'area' => 45,
-                'set_percent' => 75,
-                'space_percent' => 25,
-                'is_correct' => false,
-                'feedback_title' => 'Terlalu Sempit! (+0 Poin)',
-                'feedback_message' => 'Ukuran 9m × 5m (45 m²) memakan 75% luas panggung dan hanya menyisakan 25% ruang gerak (kurang dari syarat minimal 40% ruang kosong untuk aktor).',
+                'name' => 'Set Dramatik Besar',
+                'width' => 8,
+                'depth' => 4,
+                'dimension' => '8m x 4m (32 m²)',
+                'area' => 32,
+                'set_percent' => 53,
+                'space_percent' => 47,
+                'description' => 'Menonjolkan arsitektur latar megah dengan jalur aktor di bagian depan.',
             ],
-            'D' => [
-                'code' => 'D',
-                'name' => 'Set Ekstra Besar',
-                'dimension' => '10m x 6m (60 m²)',
-                'width' => 10,
-                'depth' => 6,
-                'area' => 60,
-                'set_percent' => 100,
-                'space_percent' => 0,
-                'is_correct' => false,
-                'feedback_title' => 'Tidak Ada Ruang Aktor! (+0 Poin)',
-                'feedback_message' => 'Ukuran 10m × 6m (60 m²) memenuhi 100% seluruh area panggung sehingga tidak tersisa ruang gerak (0%) untuk sirkulasi aktor.',
+            'CUSTOM' => [
+                'code' => 'CUSTOM',
+                'name' => 'Set Kustom Sutradara',
+                'width' => 5,
+                'depth' => 3,
+                'dimension' => '5m x 3m (15 m²)',
+                'area' => 15,
+                'set_percent' => 25,
+                'space_percent' => 75,
+                'description' => 'Ukuran set dirancang bebas sesuai kebutuhan artistik adegan.',
             ],
         ];
     }
 
-    /**
-     * Daftar 8 opsi tata letak posisi aktor (A-H) untuk Misi 2: Blocking Aktor.
-     */
-    private function getMisi2Options(): array
+    private function getMisi2Presets(): array
     {
         return [
             'A' => [
@@ -91,9 +78,6 @@ class MissionController extends Controller
                     ['x' => 50, 'y' => 52],
                     ['x' => 72, 'y' => 52],
                 ],
-                'is_correct' => false,
-                'feedback_title' => 'Komposisi Terlalu Kaku! (+0 Poin)',
-                'feedback_message' => 'Formasi Sejajar (Opsi A) membuat ketiga aktor berdiri dalam satu garis datar di area Center sehingga menghilangkan kedalaman visual panggung.',
             ],
             'B' => [
                 'code' => 'B',
@@ -104,9 +88,6 @@ class MissionController extends Controller
                     ['x' => 50, 'y' => 52],
                     ['x' => 72, 'y' => 76],
                 ],
-                'is_correct' => false,
-                'feedback_title' => 'Kurang Seimbang! (+0 Poin)',
-                'feedback_message' => 'Formasi Diagonal (Opsi B) mengarahkan fokus hanya ke satu sisi panggung dan membuat sisi lainnya tampak kosong.',
             ],
             'C' => [
                 'code' => 'C',
@@ -117,9 +98,6 @@ class MissionController extends Controller
                     ['x' => 26, 'y' => 76],
                     ['x' => 74, 'y' => 76],
                 ],
-                'is_correct' => true,
-                'feedback_title' => 'Komposisi Tepat! (+100 Poin)',
-                'feedback_message' => 'Formasi Segitiga (Opsi C) menciptakan kedalaman visual panggung yang harmonis, menjaga garis pandang penonton tetap terbuka, dan menonjolkan aktor utama di titik puncak.',
             ],
             'D' => [
                 'code' => 'D',
@@ -130,9 +108,6 @@ class MissionController extends Controller
                     ['x' => 26, 'y' => 26],
                     ['x' => 74, 'y' => 26],
                 ],
-                'is_correct' => false,
-                'feedback_title' => 'Garis Pandang Terhalang! (+0 Poin)',
-                'feedback_message' => 'Formasi Terbalik (Opsi D) menempatkan aktor di tengah depan yang berisiko menghalangi pandangan penonton ke bagian tengah panggung.',
             ],
             'E' => [
                 'code' => 'E',
@@ -143,22 +118,16 @@ class MissionController extends Controller
                     ['x' => 34, 'y' => 64],
                     ['x' => 66, 'y' => 64],
                 ],
-                'is_correct' => false,
-                'feedback_title' => 'Aktor Membelakangi Penonton! (+0 Poin)',
-                'feedback_message' => 'Formasi Melingkar rapat (Opsi E) membuat aktor saling berhadapan dalam lingkaran sempit sehingga ekspresi wajah tertutup dari arah penonton.',
             ],
             'F' => [
                 'code' => 'F',
                 'name' => 'Sisi Kiri',
-                'badge_label' => 'Opsi F: Menumpuk Sisi Kiri',
+                'badge_label' => 'Opsi F: Formasi Sisi Kiri',
                 'actors' => [
                     ['x' => 24, 'y' => 28],
                     ['x' => 34, 'y' => 52],
                     ['x' => 24, 'y' => 76],
                 ],
-                'is_correct' => false,
-                'feedback_title' => 'Panggung Tidak Seimbang! (+0 Poin)',
-                'feedback_message' => 'Penempatan seluruh aktor di Sisi Kiri (Opsi F) membuat area kanan panggung kosong dan mengganggu keseimbangan visual.',
             ],
             'G' => [
                 'code' => 'G',
@@ -169,9 +138,6 @@ class MissionController extends Controller
                     ['x' => 22, 'y' => 26],
                     ['x' => 78, 'y' => 26],
                 ],
-                'is_correct' => false,
-                'feedback_title' => 'Jarak Dialog Terlalu Jauh! (+0 Poin)',
-                'feedback_message' => 'Formasi V (Opsi G) menarik dua aktor terlalu jauh ke sudut belakang panggung sehingga interaksi dialog tiga arah kurang fokus.',
             ],
             'H' => [
                 'code' => 'H',
@@ -182,61 +148,43 @@ class MissionController extends Controller
                     ['x' => 24, 'y' => 68],
                     ['x' => 76, 'y' => 52],
                 ],
-                'is_correct' => false,
-                'feedback_title' => 'Fokus Adegan Tersebar! (+0 Poin)',
-                'feedback_message' => 'Formasi Asimetris (Opsi H) belum membentuk segitiga seimbang yang mengarahkan titik fokus penonton secara harmonis.',
             ],
         ];
     }
 
-    /**
-     * Daftar opsi pilihan jenis lampu panggung untuk Misi 3.
-     */
     private function getMisi3Options(): array
     {
         return [
             'SPOTLIGHT' => [
                 'code' => 'SPOTLIGHT',
                 'title' => 'SPOTLIGHT (LAMPU FOKUS)',
-                'subtitle' => 'Cahaya terpusat & tajam pada satu titik fokus',
+                'subtitle' => 'Cahaya terpusat & tajam pada titik fokus adegan',
                 'mode_badge' => 'Mode: Spotlight (Fokus)',
-                'is_correct' => true,
-                'feedback_title' => 'Pilihan Tepat! (+100 Poin)',
-                'feedback_message' => 'Spotlight mengarahkan berkas cahaya tajam hanya pada aktor utama sehingga pusat perhatian penonton terkunci pada dialog inti, sementara set dan aktor lain tetap dalam bayangan lembut.',
             ],
             'WASH' => [
                 'code' => 'WASH',
                 'title' => 'WASH LIGHT (LAMPU SEBAR)',
                 'subtitle' => 'Cahaya luas & merata menerangi seluruh area panggung',
                 'mode_badge' => 'Mode: Wash Light (Sebar)',
-                'is_correct' => false,
-                'feedback_title' => 'Kurang Fokus pada Aktor Utama! (+0 Poin)',
-                'feedback_message' => 'Wash Light menerangi seluruh area panggung secara merata sehingga perhatian penonton terpecah ke properti dan aktor lain, bukan terfokus penuh pada aktor utama.',
             ],
         ];
     }
 
-    /**
-     * Daftar 5 pilihan warna lampu panggung untuk Misi 4: Menentukan Warna Lampu.
-     */
-    private function getMisi4Options(): array
+    private function getMisi4Palettes(): array
     {
         return [
             'MERAH' => [
                 'code' => 'MERAH',
                 'name' => 'Merah',
-                'mood' => 'Tegang / Marah',
+                'mood' => 'Tegang / Dramatik',
                 'dot_hex' => '#ef4444',
                 'beam_rgba_top' => 'rgba(239, 68, 68, 0.50)',
                 'beam_rgba_mid' => 'rgba(239, 68, 68, 0.22)',
                 'beam_rgba_bot' => 'rgba(239, 68, 68, 0.06)',
                 'glow_rgba' => 'rgba(239, 68, 68, 0.55)',
                 'border_hex' => '#f87171',
-                'top_badge' => 'Suasana Aktif: Tegang & Marah (Merah)',
-                'filter_badge' => 'Filter: Merah (Tegang)',
-                'is_correct' => false,
-                'feedback_title' => 'Suasana Kurang Sesuai! (+0 Poin)',
-                'feedback_message' => 'Cahaya merah memiliki gelombang panjang berenergi tinggi yang memicu emosi marah, bahaya, atau konflik panas, sehingga tidak cocok untuk suasana malam yang sunyi dan melankolis.',
+                'top_badge' => 'Suasana Aktif: Tegang & Dramatik (Merah)',
+                'filter_badge' => 'Filter: Merah (Dramatik)',
             ],
             'BIRU' => [
                 'code' => 'BIRU',
@@ -250,9 +198,6 @@ class MissionController extends Controller
                 'border_hex' => '#60a5fa',
                 'top_badge' => 'Suasana Aktif: Melankolis & Malam (Biru)',
                 'filter_badge' => 'Filter: Biru (Melankolis)',
-                'is_correct' => true,
-                'feedback_title' => 'Suasana Tepat! (+100 Poin)',
-                'feedback_message' => 'Cahaya biru memiliki panjang gelombang sejuk yang secara psikologis menciptakan kesan malam hari, ketenangan, serta kedalaman emosi sedih atau melankolis pada adegan.',
             ],
             'KUNING' => [
                 'code' => 'KUNING',
@@ -265,10 +210,7 @@ class MissionController extends Controller
                 'glow_rgba' => 'rgba(250, 204, 21, 0.55)',
                 'border_hex' => '#fde047',
                 'top_badge' => 'Suasana Aktif: Ceria & Hangat (Kuning)',
-                'filter_badge' => 'Filter: Kuning (Ceria)',
-                'is_correct' => false,
-                'feedback_title' => 'Terlalu Ceria untuk Adegan Penutup! (+0 Poin)',
-                'feedback_message' => 'Cahaya kuning memberikan kesan pagi hari, keceriaan, dan kehangatan optimis, sehingga bertolak belakang dengan nuansa malam hari yang sunyi dan melankolis.',
+                'filter_badge' => 'Filter: Kuning (Hangat)',
             ],
             'UNGU' => [
                 'code' => 'UNGU',
@@ -282,32 +224,33 @@ class MissionController extends Controller
                 'border_hex' => '#c084fc',
                 'top_badge' => 'Suasana Aktif: Misterius & Magis (Ungu)',
                 'filter_badge' => 'Filter: Ungu (Misterius)',
-                'is_correct' => false,
-                'feedback_title' => 'Nuansa Terlalu Fantasi! (+0 Poin)',
-                'feedback_message' => 'Cahaya ungu lebih menonjolkan atmosfer magis, mistis, atau fantasi kerajaan daripada ketenangan malam hari yang emosional dan melankolis.',
             ],
             'HIJAU' => [
                 'code' => 'HIJAU',
                 'name' => 'Hijau',
-                'mood' => 'Alami / Mencekam',
+                'mood' => 'Alami / Eksperimental',
                 'dot_hex' => '#22c55e',
                 'beam_rgba_top' => 'rgba(34, 197, 94, 0.48)',
                 'beam_rgba_mid' => 'rgba(34, 197, 94, 0.20)',
                 'beam_rgba_bot' => 'rgba(34, 197, 94, 0.06)',
                 'glow_rgba' => 'rgba(34, 197, 94, 0.50)',
                 'border_hex' => '#4ade80',
-                'top_badge' => 'Suasana Aktif: Alami & Mencekam (Hijau)',
-                'filter_badge' => 'Filter: Hijau (Mencekam)',
-                'is_correct' => false,
-                'feedback_title' => 'Warna Wajah Aktor Terdistorsi! (+0 Poin)',
-                'feedback_message' => 'Cahaya hijau pada drama manusia sering menimbulkan kesan horor, sakit, atau mencekam, bukan suasana haru yang melankolis.',
+                'top_badge' => 'Suasana Aktif: Alami & Eksperimental (Hijau)',
+                'filter_badge' => 'Filter: Hijau (Alami)',
             ],
         ];
     }
 
-    /**
-     * Mengambil sesi aktif (in_progress) atau sesi terbaru yang baru saja diselesaikan siswa.
-     */
+    private function getMissionBrief(int $missionNumber, string $defaultTitle, string $defaultBrief): array
+    {
+        $brief = MissionQuestion::where('mission_number', $missionNumber)->first();
+
+        return [
+            'title' => $brief?->title ?: $defaultTitle,
+            'brief_text' => $brief?->question_text ?: $defaultBrief,
+        ];
+    }
+
     private function getCurrentOrLatestSession(int $userId): GameSession
     {
         $session = GameSession::where('user_id', $userId)
@@ -352,37 +295,20 @@ class MissionController extends Controller
         return $session;
     }
 
-    /**
-     * Menghitung ulang total skor & rata-rata akurasi sesi dari database.
-     */
-    private function recalculateSessionStats(GameSession $session, int $userId, bool $markCompleted = false): void
+    private function hexToRgb(string $hex): array
     {
-        $allMissionProgress = MissionProgress::where('game_session_id', $session->id)
-            ->where('user_id', $userId)
-            ->get();
-
-        $totalScore = $allMissionProgress->sum('score');
-        $answeredMissions = $allMissionProgress->filter(fn ($m) => !is_null($m->answer_data));
-        $avgAccuracy = $answeredMissions->count() > 0
-            ? (int) round($answeredMissions->avg('accuracy'))
-            : 0;
-
-        $updatePayload = [
-            'total_score' => $totalScore,
-            'accuracy_percentage' => $avgAccuracy,
-        ];
-
-        if ($markCompleted) {
-            $updatePayload['status'] = 'completed';
-            $updatePayload['completed_at'] = now();
+        $clean = ltrim($hex, '#');
+        if (strlen($clean) !== 6 || !ctype_xdigit($clean)) {
+            return [59, 130, 246];
         }
 
-        $session->update($updatePayload);
+        return [
+            hexdec(substr($clean, 0, 2)),
+            hexdec(substr($clean, 2, 2)),
+            hexdec(substr($clean, 4, 2)),
+        ];
     }
 
-    /**
-     * Menampilkan halaman Misi 1: Menentukan Ukuran Panggung.
-     */
     public function showMisi1(): View
     {
         $user = Auth::user();
@@ -393,95 +319,97 @@ class MissionController extends Controller
             ->where('mission_number', 1)
             ->firstOrFail();
 
-        $options = $this->getMisi1Options();
+        $brief = $this->getMissionBrief(
+            1,
+            'MISI 1 — KUSTOMISASI UKURAN SET PANGGUNG',
+            'Panggung utama berukuran 10m × 6m (60 m²). Pilih preset atau atur sendiri lebar dan kedalaman set properti sesuai konsep pertunjukanmu!'
+        );
+
+        $presets = $this->getMisi1Presets();
         $savedAnswer = $misi1->answer_data ?? null;
-        $selectedCode = $savedAnswer['selected_option'] ?? null;
 
         return view('siswa.misi1', [
             'user' => $user,
             'session' => $session,
             'misi1' => $misi1,
-            'options' => $options,
-            'selectedCode' => $selectedCode,
+            'brief' => $brief,
+            'presets' => $presets,
             'savedAnswer' => $savedAnswer,
+            'selectedCode' => $savedAnswer['selected_option'] ?? 'B',
+            'customWidth' => (int) ($savedAnswer['width'] ?? 6),
+            'customDepth' => (int) ($savedAnswer['depth'] ?? 4),
+            'setConcept' => $savedAnswer['set_concept'] ?? 'Ruang Tamu Klasik',
         ]);
     }
 
-    /**
-     * Memproses & menyimpan jawaban siswa pada Misi 1.
-     */
     public function submitMisi1(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'option' => ['required', 'in:A,B,C,D'],
+            'option' => ['required', 'in:A,B,C,CUSTOM'],
+            'width' => ['required', 'integer', 'min:2', 'max:10'],
+            'depth' => ['required', 'integer', 'min:2', 'max:6'],
+            'set_concept' => ['nullable', 'string', 'max:80'],
         ], [
-            'option.required' => 'Silakan pilih salah satu opsi ukuran set terlebih dahulu.',
-            'option.in' => 'Pilihan opsi tidak valid.',
+            'width.min' => 'Lebar set minimal 2 meter.',
+            'width.max' => 'Lebar set maksimal 10 meter.',
+            'depth.min' => 'Kedalaman set minimal 2 meter.',
+            'depth.max' => 'Kedalaman set maksimal 6 meter.',
         ]);
 
         $user = Auth::user();
         $session = $this->getCurrentOrLatestSession($user->id);
-        $options = $this->getMisi1Options();
-        $chosen = $options[$validated['option']];
+        $presets = $this->getMisi1Presets();
+        $preset = $presets[$validated['option']];
 
-        $alreadyCompleted = false;
+        $width = (int) $validated['width'];
+        $depth = (int) $validated['depth'];
+        $area = $width * $depth;
+        $setPercent = (int) round(($area / 60) * 100);
+        $spacePercent = max(0, 100 - $setPercent);
+        $concept = trim($validated['set_concept'] ?? '') ?: 'Set Panggung Kustom';
+        $optionName = $validated['option'] === 'CUSTOM' ? $concept : $preset['name'];
 
-        DB::transaction(function () use ($user, $session, $chosen, &$alreadyCompleted) {
+        DB::transaction(function () use ($user, $session, $validated, $optionName, $concept, $width, $depth, $area, $setPercent, $spacePercent) {
             $misi1 = MissionProgress::where('game_session_id', $session->id)
                 ->where('user_id', $user->id)
                 ->where('mission_number', 1)
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if ($misi1->status === 'completed') {
-                $alreadyCompleted = true;
-                return;
-            }
-
-            $isCorrect = $chosen['is_correct'];
-            $earnedScore = $isCorrect ? 100 : 0;
-            $accuracy = $isCorrect ? 100 : 0;
-
             $misi1->update([
-                'status' => $isCorrect ? 'completed' : 'in_progress',
-                'score' => $earnedScore,
-                'accuracy' => $accuracy,
+                'status' => 'completed',
+                'score' => 0,
+                'accuracy' => 0,
                 'answer_data' => [
-                    'selected_option' => $chosen['code'],
-                    'option_name' => $chosen['name'],
-                    'dimension' => $chosen['dimension'],
-                    'is_correct' => $isCorrect,
-                    'feedback_title' => $chosen['feedback_title'],
-                    'feedback_message' => $chosen['feedback_message'],
+                    'selected_option' => $validated['option'],
+                    'option_name' => $optionName,
+                    'set_concept' => $concept,
+                    'width' => $width,
+                    'depth' => $depth,
+                    'area' => $area,
+                    'dimension' => "{$width}m x {$depth}m ({$area} m²)",
+                    'set_percent' => $setPercent,
+                    'space_percent' => $spacePercent,
+                    'feedback_title' => 'Rancangan Ukuran Set Tersimpan!',
+                    'feedback_message' => "Set \"{$optionName}\" berukuran {$width}m × {$depth}m ({$area} m²) menggunakan {$setPercent}% area panggung dan menyisakan {$spacePercent}% ruang sirkulasi aktor.",
                     'answered_at' => now()->toDateTimeString(),
                 ],
-                'completed_at' => $isCorrect ? now() : null,
+                'completed_at' => $misi1->completed_at ?? now(),
             ]);
 
-            if ($isCorrect) {
-                $misi2 = MissionProgress::where('game_session_id', $session->id)
-                    ->where('user_id', $user->id)
-                    ->where('mission_number', 2)
-                    ->first();
+            $misi2 = MissionProgress::where('game_session_id', $session->id)
+                ->where('user_id', $user->id)
+                ->where('mission_number', 2)
+                ->first();
 
-                if ($misi2 && $misi2->status === 'locked') {
-                    $misi2->update(['status' => 'in_progress']);
-                }
+            if ($misi2 && $misi2->status === 'locked') {
+                $misi2->update(['status' => 'in_progress']);
             }
-
-            $this->recalculateSessionStats($session, $user->id);
         });
 
-        if ($alreadyCompleted) {
-            return redirect()->route('siswa.misi1')->with('info', 'Misi 1 sudah selesai dan jawaban tidak dapat diubah lagi.');
-        }
-
-        return redirect()->route('siswa.misi1');
+        return redirect()->route('siswa.misi1')->with('status', 'Rancangan ukuran set berhasil disimpan!');
     }
 
-    /**
-     * Menampilkan halaman Misi 2: Mengatur Posisi Aktor (Blocking).
-     */
     public function showMisi2(): View|RedirectResponse
     {
         $user = Auth::user();
@@ -494,7 +422,7 @@ class MissionController extends Controller
 
         if (!$misi1 || $misi1->status !== 'completed') {
             return redirect()->route('siswa.misi1')->withErrors([
-                'mission_lock' => 'Kamu harus menyelesaikan Misi 1: Ukuran Set dengan benar terlebih dahulu sebelum mengakses Misi 2!',
+                'mission_lock' => 'Selesaikan pengaturan ukuran set pada Misi 1 terlebih dahulu sebelum masuk ke Misi 2.',
             ]);
         }
 
@@ -503,30 +431,41 @@ class MissionController extends Controller
             ->where('mission_number', 2)
             ->firstOrFail();
 
-        $options = $this->getMisi2Options();
+        $brief = $this->getMissionBrief(
+            2,
+            'MISI 2 — MENGATUR POSISI AKTOR (BLOCKING)',
+            'Tiga aktor sedang berdialog penting. Pilih template tata letak posisi aktor (A–H) atau geser langsung ketiga aktor di atas panggung secara bebas sesuai konsep penyutradaraanmu!'
+        );
+
+        $presets = $this->getMisi2Presets();
         $savedAnswer = $misi2->answer_data ?? null;
-        $selectedCode = $savedAnswer['selected_option'] ?? null;
+        $selectedCode = $savedAnswer['selected_option'] ?? 'C';
+        $actors = $savedAnswer['actors'] ?? $presets['C']['actors'];
 
         return view('siswa.misi2', [
             'user' => $user,
             'session' => $session,
+            'misi1' => $misi1,
             'misi2' => $misi2,
-            'options' => $options,
-            'selectedCode' => $selectedCode,
+            'brief' => $brief,
+            'presets' => $presets,
             'savedAnswer' => $savedAnswer,
+            'selectedCode' => $selectedCode,
+            'actors' => $actors,
         ]);
     }
 
-    /**
-     * Memproses & menyimpan jawaban siswa pada Misi 2.
-     */
     public function submitMisi2(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'option' => ['required', 'in:A,B,C,D,E,F,G,H'],
-        ], [
-            'option.required' => 'Silakan pilih salah satu tata letak posisi aktor (A–H) terlebih dahulu.',
-            'option.in' => 'Pilihan tata letak tidak valid.',
+            'option' => ['required', 'in:A,B,C,D,E,F,G,H,CUSTOM'],
+            'formation_name' => ['nullable', 'string', 'max:80'],
+            'actor1_x' => ['required', 'integer', 'min:10', 'max:90'],
+            'actor1_y' => ['required', 'integer', 'min:14', 'max:88'],
+            'actor2_x' => ['required', 'integer', 'min:10', 'max:90'],
+            'actor2_y' => ['required', 'integer', 'min:14', 'max:88'],
+            'actor3_x' => ['required', 'integer', 'min:10', 'max:90'],
+            'actor3_y' => ['required', 'integer', 'min:14', 'max:88'],
         ]);
 
         $user = Auth::user();
@@ -539,70 +478,64 @@ class MissionController extends Controller
 
         if (!$misi1 || $misi1->status !== 'completed') {
             return redirect()->route('siswa.misi1')->withErrors([
-                'mission_lock' => 'Selesaikan Misi 1 terlebih dahulu sebelum mengirim jawaban Misi 2.',
+                'mission_lock' => 'Selesaikan Misi 1 terlebih dahulu.',
             ]);
         }
 
-        $options = $this->getMisi2Options();
-        $chosen = $options[$validated['option']];
-        $alreadyCompleted = false;
+        $presets = $this->getMisi2Presets();
+        $code = $validated['option'];
+        $customLabel = trim($validated['formation_name'] ?? '');
 
-        DB::transaction(function () use ($user, $session, $chosen, &$alreadyCompleted) {
+        if ($code !== 'CUSTOM' && isset($presets[$code])) {
+            $optionName = $customLabel !== '' ? $customLabel : $presets[$code]['name'];
+            $badgeLabel = "Opsi {$code}: {$optionName}";
+        } else {
+            $optionName = $customLabel !== '' ? $customLabel : 'Formasi Kustom Bebas';
+            $badgeLabel = "Kustom: {$optionName}";
+        }
+
+        $actors = [
+            ['x' => (int) $validated['actor1_x'], 'y' => (int) $validated['actor1_y']],
+            ['x' => (int) $validated['actor2_x'], 'y' => (int) $validated['actor2_y']],
+            ['x' => (int) $validated['actor3_x'], 'y' => (int) $validated['actor3_y']],
+        ];
+
+        DB::transaction(function () use ($user, $session, $code, $optionName, $badgeLabel, $actors) {
             $misi2 = MissionProgress::where('game_session_id', $session->id)
                 ->where('user_id', $user->id)
                 ->where('mission_number', 2)
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if ($misi2->status === 'completed') {
-                $alreadyCompleted = true;
-                return;
-            }
-
-            $isCorrect = $chosen['is_correct'];
-            $earnedScore = $isCorrect ? 100 : 0;
-            $accuracy = $isCorrect ? 100 : 0;
-
             $misi2->update([
-                'status' => $isCorrect ? 'completed' : 'in_progress',
-                'score' => $earnedScore,
-                'accuracy' => $accuracy,
+                'status' => 'completed',
+                'score' => 0,
+                'accuracy' => 0,
                 'answer_data' => [
-                    'selected_option' => $chosen['code'],
-                    'option_name' => $chosen['name'],
-                    'badge_label' => $chosen['badge_label'],
-                    'is_correct' => $isCorrect,
-                    'feedback_title' => $chosen['feedback_title'],
-                    'feedback_message' => $chosen['feedback_message'],
+                    'selected_option' => $code,
+                    'option_name' => $optionName,
+                    'badge_label' => $badgeLabel,
+                    'actors' => $actors,
+                    'feedback_title' => 'Tata Letak Blocking Tersimpan!',
+                    'feedback_message' => "Komposisi \"{$optionName}\" berhasil disimpan (Aktor 1: {$actors[0]['x']}%,{$actors[0]['y']}% • Aktor 2: {$actors[1]['x']}%,{$actors[1]['y']}% • Aktor 3: {$actors[2]['x']}%,{$actors[2]['y']}%).",
                     'answered_at' => now()->toDateTimeString(),
                 ],
-                'completed_at' => $isCorrect ? now() : null,
+                'completed_at' => $misi2->completed_at ?? now(),
             ]);
 
-            if ($isCorrect) {
-                $misi3 = MissionProgress::where('game_session_id', $session->id)
-                    ->where('user_id', $user->id)
-                    ->where('mission_number', 3)
-                    ->first();
+            $misi3 = MissionProgress::where('game_session_id', $session->id)
+                ->where('user_id', $user->id)
+                ->where('mission_number', 3)
+                ->first();
 
-                if ($misi3 && $misi3->status === 'locked') {
-                    $misi3->update(['status' => 'in_progress']);
-                }
+            if ($misi3 && $misi3->status === 'locked') {
+                $misi3->update(['status' => 'in_progress']);
             }
-
-            $this->recalculateSessionStats($session, $user->id);
         });
 
-        if ($alreadyCompleted) {
-            return redirect()->route('siswa.misi2')->with('info', 'Misi 2 sudah selesai dan jawaban tidak dapat diubah lagi.');
-        }
-
-        return redirect()->route('siswa.misi2');
+        return redirect()->route('siswa.misi2')->with('status', 'Tata letak blocking aktor berhasil disimpan!');
     }
 
-    /**
-     * Menampilkan halaman Misi 3: Memilih Jenis Lampu Panggung.
-     */
     public function showMisi3(): View|RedirectResponse
     {
         $user = Auth::user();
@@ -615,7 +548,7 @@ class MissionController extends Controller
 
         if (!$misi1 || $misi1->status !== 'completed') {
             return redirect()->route('siswa.misi1')->withErrors([
-                'mission_lock' => 'Kamu harus menyelesaikan Misi 1 dan Misi 2 terlebih dahulu sebelum mengakses Misi 3!',
+                'mission_lock' => 'Selesaikan Misi 1 terlebih dahulu sebelum masuk ke Misi 3.',
             ]);
         }
 
@@ -626,7 +559,7 @@ class MissionController extends Controller
 
         if (!$misi2 || $misi2->status !== 'completed') {
             return redirect()->route('siswa.misi2')->withErrors([
-                'mission_lock' => 'Kamu harus menyelesaikan Misi 2: Blocking Aktor dengan benar terlebih dahulu sebelum melanjutkan ke Misi 3!',
+                'mission_lock' => 'Selesaikan pengaturan posisi aktor pada Misi 2 terlebih dahulu.',
             ]);
         }
 
@@ -635,34 +568,42 @@ class MissionController extends Controller
             ->where('mission_number', 3)
             ->firstOrFail();
 
+        $brief = $this->getMissionBrief(
+            3,
+            'MISI 3 — KUSTOMISASI JENIS & ARAH LAMPU PANGGUNG',
+            'Pilih teknik pencahayaan (Spotlight Fokus atau Wash Light Sebar) serta atur arah fokus sorot dan intensitas cahaya untuk mendukung adeganmu!'
+        );
+
         $options = $this->getMisi3Options();
         $savedAnswer = $misi3->answer_data ?? null;
-        $selectedCode = $savedAnswer['selected_option'] ?? null;
+        $actors = $misi2->answer_data['actors'] ?? $this->getMisi2Presets()['C']['actors'];
 
-        $setLabel = $misi1->answer_data['option_name'] ?? 'Set Sedang';
-        $blockingLabel = 'Formasi ' . ($misi2->answer_data['option_name'] ?? 'Segitiga');
+        $setLabel = $misi1->answer_data['option_name'] ?? 'Set Proporsional';
+        $blockingLabel = $misi2->answer_data['option_name'] ?? 'Segitiga';
 
         return view('siswa.misi3', [
             'user' => $user,
             'session' => $session,
+            'misi1' => $misi1,
+            'misi2' => $misi2,
             'misi3' => $misi3,
+            'brief' => $brief,
             'options' => $options,
-            'selectedCode' => $selectedCode,
+            'actors' => $actors,
             'savedAnswer' => $savedAnswer,
+            'selectedCode' => $savedAnswer['selected_option'] ?? 'SPOTLIGHT',
+            'focusTarget' => $savedAnswer['focus_target'] ?? 'ACTOR1',
+            'lightIntensity' => (int) ($savedAnswer['intensity'] ?? 80),
             'activeStageSummary' => "Panggung Aktif: {$setLabel} + {$blockingLabel}",
         ]);
     }
 
-    /**
-     * Memproses & menyimpan jawaban siswa pada Misi 3.
-     */
     public function submitMisi3(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'option' => ['required', 'in:SPOTLIGHT,WASH'],
-        ], [
-            'option.required' => 'Silakan pilih salah satu jenis lampu panggung terlebih dahulu.',
-            'option.in' => 'Pilihan jenis lampu tidak valid.',
+            'focus_target' => ['required', 'in:ACTOR1,ACTOR2,ACTOR3,CENTER'],
+            'intensity' => ['required', 'integer', 'min:40', 'max:100'],
         ]);
 
         $user = Auth::user();
@@ -676,98 +617,76 @@ class MissionController extends Controller
 
         if ($completedPrerequisites < 2) {
             return redirect()->route('siswa.misi2')->withErrors([
-                'mission_lock' => 'Selesaikan Misi 1 dan Misi 2 terlebih dahulu sebelum mengirim jawaban Misi 3.',
+                'mission_lock' => 'Selesaikan Misi 1 dan Misi 2 terlebih dahulu.',
             ]);
         }
 
         $options = $this->getMisi3Options();
         $chosen = $options[$validated['option']];
-        $alreadyCompleted = false;
+        $targetLabels = [
+            'ACTOR1' => 'Aktor Utama',
+            'ACTOR2' => 'Aktor 2',
+            'ACTOR3' => 'Aktor 3',
+            'CENTER' => 'Tengah Panggung',
+        ];
+        $targetLabel = $targetLabels[$validated['focus_target']] ?? 'Aktor Utama';
+        $intensity = (int) $validated['intensity'];
 
-        DB::transaction(function () use ($user, $session, $chosen, &$alreadyCompleted) {
+        DB::transaction(function () use ($user, $session, $chosen, $validated, $targetLabel, $intensity) {
             $misi3 = MissionProgress::where('game_session_id', $session->id)
                 ->where('user_id', $user->id)
                 ->where('mission_number', 3)
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if ($misi3->status === 'completed') {
-                $alreadyCompleted = true;
-                return;
-            }
-
-            $isCorrect = $chosen['is_correct'];
-            $earnedScore = $isCorrect ? 100 : 0;
-            $accuracy = $isCorrect ? 100 : 0;
-
             $misi3->update([
-                'status' => $isCorrect ? 'completed' : 'in_progress',
-                'score' => $earnedScore,
-                'accuracy' => $accuracy,
+                'status' => 'completed',
+                'score' => 0,
+                'accuracy' => 0,
                 'answer_data' => [
                     'selected_option' => $chosen['code'],
                     'option_title' => $chosen['title'],
                     'mode_badge' => $chosen['mode_badge'],
-                    'is_correct' => $isCorrect,
-                    'feedback_title' => $chosen['feedback_title'],
-                    'feedback_message' => $chosen['feedback_message'],
+                    'focus_target' => $validated['focus_target'],
+                    'focus_target_label' => $targetLabel,
+                    'intensity' => $intensity,
+                    'feedback_title' => 'Konfigurasi Lampu Panggung Tersimpan!',
+                    'feedback_message' => "{$chosen['title']} diarahkan ke {$targetLabel} dengan intensitas cahaya {$intensity}%.",
                     'answered_at' => now()->toDateTimeString(),
                 ],
-                'completed_at' => $isCorrect ? now() : null,
+                'completed_at' => $misi3->completed_at ?? now(),
             ]);
 
-            if ($isCorrect) {
-                $misi4 = MissionProgress::where('game_session_id', $session->id)
-                    ->where('user_id', $user->id)
-                    ->where('mission_number', 4)
-                    ->first();
+            $misi4 = MissionProgress::where('game_session_id', $session->id)
+                ->where('user_id', $user->id)
+                ->where('mission_number', 4)
+                ->first();
 
-                if ($misi4 && $misi4->status === 'locked') {
-                    $misi4->update(['status' => 'in_progress']);
-                }
+            if ($misi4 && $misi4->status === 'locked') {
+                $misi4->update(['status' => 'in_progress']);
             }
-
-            $this->recalculateSessionStats($session, $user->id);
         });
 
-        if ($alreadyCompleted) {
-            return redirect()->route('siswa.misi3')->with('info', 'Misi 3 sudah selesai dan jawaban tidak dapat diubah lagi.');
-        }
-
-        return redirect()->route('siswa.misi3');
+        return redirect()->route('siswa.misi3')->with('status', 'Pengaturan jenis lampu panggung berhasil disimpan!');
     }
 
-    /**
-     * Menampilkan halaman Misi 4: Menentukan Warna Lampu Panggung.
-     */
     public function showMisi4(): View|RedirectResponse
     {
         $user = Auth::user();
         $session = $this->getCurrentOrLatestSession($user->id);
 
-        $completedMissions = MissionProgress::where('game_session_id', $session->id)
+        $progressRecords = MissionProgress::where('game_session_id', $session->id)
             ->where('user_id', $user->id)
             ->whereIn('mission_number', [1, 2, 3])
-            ->where('status', 'completed')
-            ->pluck('mission_number')
-            ->all();
+            ->get()
+            ->keyBy('mission_number');
 
-        if (!in_array(1, $completedMissions, true)) {
-            return redirect()->route('siswa.misi1')->withErrors([
-                'mission_lock' => 'Kamu harus menyelesaikan Misi 1, 2, dan 3 terlebih dahulu sebelum mengakses Misi 4!',
-            ]);
-        }
-
-        if (!in_array(2, $completedMissions, true)) {
-            return redirect()->route('siswa.misi2')->withErrors([
-                'mission_lock' => 'Kamu harus menyelesaikan Misi 2 dan Misi 3 terlebih dahulu sebelum mengakses Misi 4!',
-            ]);
-        }
-
-        if (!in_array(3, $completedMissions, true)) {
-            return redirect()->route('siswa.misi3')->withErrors([
-                'mission_lock' => 'Kamu harus menyelesaikan Misi 3: Jenis Lampu dengan benar terlebih dahulu sebelum melanjutkan ke Misi 4!',
-            ]);
+        for ($m = 1; $m <= 3; $m++) {
+            if (!$progressRecords->get($m) || $progressRecords->get($m)->status !== 'completed') {
+                return redirect()->route("siswa.misi{$m}")->withErrors([
+                    'mission_lock' => "Selesaikan Misi {$m} terlebih dahulu sebelum masuk ke Misi 4.",
+                ]);
+            }
         }
 
         $misi4 = MissionProgress::where('game_session_id', $session->id)
@@ -775,30 +694,45 @@ class MissionController extends Controller
             ->where('mission_number', 4)
             ->firstOrFail();
 
-        $options = $this->getMisi4Options();
+        $brief = $this->getMissionBrief(
+            4,
+            'MISI 4 — KUSTOMISASI WARNA LAMPU & SUASANA ADEGAN',
+            'Pilih palet warna atau tentukan warna filter lampu panggungmu sendiri serta tuliskan suasana dramatik yang ingin kamu bangun!'
+        );
+
+        $palettes = $this->getMisi4Palettes();
         $savedAnswer = $misi4->answer_data ?? null;
-        $selectedCode = $savedAnswer['selected_option'] ?? null;
+        $actors = $progressRecords->get(2)->answer_data['actors'] ?? $this->getMisi2Presets()['C']['actors'];
+        $lightMode = $progressRecords->get(3)->answer_data['selected_option'] ?? 'SPOTLIGHT';
+        $focusTarget = $progressRecords->get(3)->answer_data['focus_target'] ?? 'ACTOR1';
 
         return view('siswa.misi4', [
             'user' => $user,
             'session' => $session,
+            'misi1' => $progressRecords->get(1),
+            'misi2' => $progressRecords->get(2),
+            'misi3' => $progressRecords->get(3),
             'misi4' => $misi4,
-            'options' => $options,
-            'selectedCode' => $selectedCode,
+            'brief' => $brief,
+            'palettes' => $palettes,
+            'actors' => $actors,
+            'lightMode' => $lightMode,
+            'focusTarget' => $focusTarget,
             'savedAnswer' => $savedAnswer,
+            'selectedCode' => $savedAnswer['selected_option'] ?? 'BIRU',
+            'customHex' => $savedAnswer['dot_hex'] ?? '#3b82f6',
+            'customMood' => $savedAnswer['mood'] ?? 'Malam / Melankolis',
         ]);
     }
 
-    /**
-     * Memproses & menyimpan jawaban siswa pada Misi 4.
-     */
     public function submitMisi4(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'option' => ['required', 'in:MERAH,BIRU,KUNING,UNGU,HIJAU'],
+            'option' => ['required', 'in:MERAH,BIRU,KUNING,UNGU,HIJAU,CUSTOM'],
+            'custom_hex' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'mood_label' => ['nullable', 'string', 'max:80'],
         ], [
-            'option.required' => 'Silakan pilih salah satu warna lampu panggung terlebih dahulu.',
-            'option.in' => 'Pilihan warna lampu tidak valid.',
+            'custom_hex.regex' => 'Format warna hex tidak valid.',
         ]);
 
         $user = Auth::user();
@@ -812,61 +746,64 @@ class MissionController extends Controller
 
         if ($completedPrerequisites < 3) {
             return redirect()->route('siswa.misi3')->withErrors([
-                'mission_lock' => 'Selesaikan Misi 1, 2, dan 3 terlebih dahulu sebelum mengirim jawaban Misi 4.',
+                'mission_lock' => 'Selesaikan Misi 1, 2, dan 3 terlebih dahulu.',
             ]);
         }
 
-        $options = $this->getMisi4Options();
-        $chosen = $options[$validated['option']];
-        $alreadyCompleted = false;
+        $palettes = $this->getMisi4Palettes();
+        $code = $validated['option'];
+        $hex = strtolower($validated['custom_hex']);
+        [$r, $g, $b] = $this->hexToRgb($hex);
 
-        DB::transaction(function () use ($user, $session, $chosen, &$alreadyCompleted) {
+        if ($code !== 'CUSTOM' && isset($palettes[$code])) {
+            $base = $palettes[$code];
+            $colorName = $base['name'];
+            $mood = trim($validated['mood_label'] ?? '') ?: $base['mood'];
+        } else {
+            $colorName = 'Warna Kustom (' . strtoupper($hex) . ')';
+            $mood = trim($validated['mood_label'] ?? '') ?: 'Atmosfer Kustom Sutradara';
+        }
+
+        DB::transaction(function () use ($user, $session, $code, $colorName, $mood, $hex, $r, $g, $b) {
             $misi4 = MissionProgress::where('game_session_id', $session->id)
                 ->where('user_id', $user->id)
                 ->where('mission_number', 4)
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if ($misi4->status === 'completed') {
-                $alreadyCompleted = true;
-                return;
-            }
-
-            $isCorrect = $chosen['is_correct'];
-            $earnedScore = $isCorrect ? 100 : 0;
-            $accuracy = $isCorrect ? 100 : 0;
-
             $misi4->update([
-                'status' => $isCorrect ? 'completed' : 'in_progress',
-                'score' => $earnedScore,
-                'accuracy' => $accuracy,
+                'status' => 'completed',
+                'score' => 0,
+                'accuracy' => 0,
                 'answer_data' => [
-                    'selected_option' => $chosen['code'],
-                    'color_name' => $chosen['name'],
-                    'mood' => $chosen['mood'],
-                    'filter_badge' => $chosen['filter_badge'],
-                    'is_correct' => $isCorrect,
-                    'feedback_title' => $chosen['feedback_title'],
-                    'feedback_message' => $chosen['feedback_message'],
+                    'selected_option' => $code,
+                    'color_name' => $colorName,
+                    'mood' => $mood,
+                    'dot_hex' => $hex,
+                    'beam_rgba_top' => "rgba({$r}, {$g}, {$b}, 0.52)",
+                    'beam_rgba_mid' => "rgba({$r}, {$g}, {$b}, 0.24)",
+                    'beam_rgba_bot' => "rgba({$r}, {$g}, {$b}, 0.07)",
+                    'glow_rgba' => "rgba({$r}, {$g}, {$b}, 0.60)",
+                    'border_hex' => $hex,
+                    'top_badge' => "Suasana Aktif: {$mood} ({$colorName})",
+                    'filter_badge' => "Filter: {$colorName} ({$mood})",
+                    'feedback_title' => 'Atmosfer Warna Pencahayaan Tersimpan!',
+                    'feedback_message' => "Filter cahaya {$colorName} diterapkan untuk membangun suasana \"{$mood}\" pada keseluruhan panggung.",
                     'answered_at' => now()->toDateTimeString(),
                 ],
-                'completed_at' => $isCorrect ? now() : null,
+                'completed_at' => $misi4->completed_at ?? now(),
             ]);
 
-            $this->recalculateSessionStats($session, $user->id, $isCorrect);
+            $session->update([
+                'status' => 'completed',
+                'completed_at' => $session->completed_at ?? now(),
+            ]);
         });
 
-        if ($alreadyCompleted) {
-            return redirect()->route('siswa.misi4')->with('info', 'Misi 4 sudah selesai dan jawaban tidak dapat diubah lagi.');
-        }
-
-        return redirect()->route('siswa.misi4');
+        return redirect()->route('siswa.misi4')->with('status', 'Warna lampu & atmosfer panggung berhasil disimpan!');
     }
 
-    /**
-     * Menampilkan Halaman Hasil Akhir Permainan dari database (wajib Misi 1–4 selesai & milik sesi siswa).
-     */
-    public function showHasilAkhir(): View|RedirectResponse
+    public function showHasilAkhir(Request $request): View|RedirectResponse
     {
         $user = Auth::user();
         $session = $this->getCurrentOrLatestSession($user->id);
@@ -881,30 +818,9 @@ class MissionController extends Controller
             $record = $progressRecords->get($missionNo);
             if (!$record || $record->status !== 'completed') {
                 return redirect()->route("siswa.misi{$missionNo}")->withErrors([
-                    'mission_lock' => "Kamu harus menyelesaikan seluruh Misi 1 sampai Misi 4 sebelum membuka halaman Hasil Akhir! (Misi {$missionNo} belum selesai)",
+                    'mission_lock' => "Selesaikan Misi {$missionNo} terlebih dahulu sebelum melihat gabungan hasil panggung.",
                 ]);
             }
-        }
-
-        $totalEarnedScore = (int) $progressRecords->sum('score');
-        $maxPossibleScore = 400;
-        $finalGrade = $maxPossibleScore > 0
-            ? (int) round(($totalEarnedScore / $maxPossibleScore) * 100)
-            : 0;
-        $accuracy = (int) round($progressRecords->avg('accuracy'));
-
-        if ($finalGrade >= 90) {
-            $statusBadge = 'LULUS — SANGAT BAIK';
-            $awardTitle = 'Sutradara Terbaik';
-            $appreciationText = 'Selamat! Kamu telah menyelesaikan seluruh rangkaian persiapan panggung berbasis STEAM dengan keputusan penyutradaraan yang sangat presisi.';
-        } elseif ($finalGrade >= 75) {
-            $statusBadge = 'LULUS — BAIK';
-            $awardTitle = 'Sutradara Andal';
-            $appreciationText = 'Kerja bagus! Kamu berhasil menata proporsi panggung, blocking aktor, dan pencahayaan teater berbasis prinsip STEAM dengan baik.';
-        } else {
-            $statusBadge = 'SELESAI — PERLU LATIHAN';
-            $awardTitle = 'Sutradara Muda';
-            $appreciationText = 'Kamu telah menyelesaikan seluruh rangkaian Misi 1–4. Tinjau kembali hasil setiap misi dan lanjutkan ke refleksi pembelajaran.';
         }
 
         $m1Data = $progressRecords->get(1)->answer_data ?? [];
@@ -912,68 +828,117 @@ class MissionController extends Controller
         $m3Data = $progressRecords->get(3)->answer_data ?? [];
         $m4Data = $progressRecords->get(4)->answer_data ?? [];
 
-        $missionBreakdown = [
+        $stagePreview = [
+            'set_name' => $m1Data['option_name'] ?? 'Set Proporsional',
+            'set_concept' => $m1Data['set_concept'] ?? 'Set Panggung',
+            'set_dimension' => $m1Data['dimension'] ?? '6m x 4m (24 m²)',
+            'set_width_percent' => max(22, min(92, (int) round((($m1Data['width'] ?? 6) / 10) * 100))),
+            'set_height_percent' => max(22, min(86, (int) round((($m1Data['depth'] ?? 4) / 6) * 100))),
+            'set_percent' => (int) ($m1Data['set_percent'] ?? 40),
+            'space_percent' => (int) ($m1Data['space_percent'] ?? 60),
+            'blocking_name' => $m2Data['option_name'] ?? 'Segitiga',
+            'actors' => $m2Data['actors'] ?? $this->getMisi2Presets()['C']['actors'],
+            'light_mode' => $m3Data['selected_option'] ?? 'SPOTLIGHT',
+            'light_title' => $m3Data['option_title'] ?? 'SPOTLIGHT (LAMPU FOKUS)',
+            'focus_target' => $m3Data['focus_target'] ?? 'ACTOR1',
+            'focus_target_label' => $m3Data['focus_target_label'] ?? 'Aktor Utama',
+            'intensity' => (int) ($m3Data['intensity'] ?? 80),
+            'color_name' => $m4Data['color_name'] ?? 'Biru',
+            'mood' => $m4Data['mood'] ?? 'Malam / Melankolis',
+            'dot_hex' => $m4Data['dot_hex'] ?? '#3b82f6',
+            'beam_rgba_top' => $m4Data['beam_rgba_top'] ?? 'rgba(59, 130, 246, 0.52)',
+            'beam_rgba_mid' => $m4Data['beam_rgba_mid'] ?? 'rgba(59, 130, 246, 0.24)',
+            'beam_rgba_bot' => $m4Data['beam_rgba_bot'] ?? 'rgba(59, 130, 246, 0.07)',
+            'glow_rgba' => $m4Data['glow_rgba'] ?? 'rgba(59, 130, 246, 0.60)',
+        ];
+
+        $missionSummary = [
             [
                 'number' => 1,
-                'title' => 'MISI 1 — Ukuran Set',
+                'title' => 'MISI 1 — Ukuran & Konsep Set',
                 'steam_tag' => 'Math & Engineering',
-                'choice_summary' => isset($m1Data['option_name'], $m1Data['dimension'])
-                    ? "{$m1Data['option_name']} ({$m1Data['dimension']})"
-                    : ($m1Data['option_name'] ?? 'Set Sedang (6m x 4m)'),
-                'score' => (int) $progressRecords->get(1)->score,
+                'choice_summary' => "{$stagePreview['set_name']} • {$stagePreview['set_dimension']}",
+                'detail_note' => "Proporsi set {$stagePreview['set_percent']}% dan ruang gerak aktor {$stagePreview['space_percent']}%.",
             ],
             [
                 'number' => 2,
-                'title' => 'MISI 2 — Blocking Aktor',
+                'title' => 'MISI 2 — Blocking Posisi Aktor',
                 'steam_tag' => 'Arts & Engineering',
-                'choice_summary' => isset($m2Data['selected_option'], $m2Data['option_name'])
-                    ? "Opsi {$m2Data['selected_option']} (Formasi {$m2Data['option_name']})"
-                    : ($m2Data['badge_label'] ?? 'Opsi C (Formasi Segitiga)'),
-                'score' => (int) $progressRecords->get(2)->score,
+                'choice_summary' => $stagePreview['blocking_name'],
+                'detail_note' => 'Tata letak 3 aktor telah ditempatkan pada zona panggung.',
             ],
             [
                 'number' => 3,
-                'title' => 'MISI 3 — Jenis Lampu',
+                'title' => 'MISI 3 — Jenis & Fokus Lampu',
                 'steam_tag' => 'Science & Engineering',
-                'choice_summary' => ($m3Data['selected_option'] ?? 'SPOTLIGHT') === 'SPOTLIGHT'
-                    ? 'Spotlight (Lampu Fokus)'
-                    : 'Wash Light (Lampu Sebar)',
-                'score' => (int) $progressRecords->get(3)->score,
+                'choice_summary' => $stagePreview['light_title'],
+                'detail_note' => "Fokus sorot: {$stagePreview['focus_target_label']} (Intensitas {$stagePreview['intensity']}%).",
             ],
             [
                 'number' => 4,
-                'title' => 'MISI 4 — Warna Lampu',
+                'title' => 'MISI 4 — Warna & Suasana Lampu',
                 'steam_tag' => 'Science & Arts',
-                'choice_summary' => isset($m4Data['color_name'])
-                    ? "{$m4Data['color_name']} (Suasana Malam)"
-                    : 'Biru (Suasana Malam)',
-                'score' => (int) $progressRecords->get(4)->score,
+                'choice_summary' => "{$stagePreview['color_name']} — {$stagePreview['mood']}",
+                'detail_note' => 'Filter warna diterapkan ke seluruh pencahayaan panggung.',
             ],
         ];
+
+        $hasReflection = Reflection::where('user_id', $user->id)
+            ->where('game_session_id', $session->id)
+            ->exists();
+
+        $kelas = trim((string) $request->query('kelas', ''));
+        $statusFilter = trim((string) $request->query('status', ''));
+
+        $availableClasses = User::where('role', 'siswa')
+            ->whereNotNull('kelas')
+            ->where('kelas', '!=', '')
+            ->distinct()
+            ->orderBy('kelas')
+            ->pluck('kelas');
+
+        $completedBase = GameSession::where('status', 'completed')
+            ->whereHas('user', fn ($q) => $q->where('role', 'siswa'));
+
+        $totalCompletedSessions = (clone $completedBase)->count();
+        $totalGradedSessions = (clone $completedBase)->whereNotNull('teacher_score')->count();
+        $totalPendingGrade = (clone $completedBase)->whereNull('teacher_score')->count();
+        $averageTeacherScore = $totalGradedSessions > 0
+            ? (int) round((clone $completedBase)->whereNotNull('teacher_score')->avg('teacher_score'))
+            : null;
+
+        $sessions = GameSession::with([
+            'user:id,name,username,kelas',
+            'missionProgresses',
+            'reflection',
+        ])
+            ->where('user_id', $user->id)
+            ->orderByDesc('updated_at')
+            ->paginate(12)
+            ->withQueryString();
 
         return view('siswa.hasil', [
             'user' => $user,
             'session' => $session,
-            'totalEarnedScore' => $totalEarnedScore,
-            'maxPossibleScore' => $maxPossibleScore,
-            'finalGrade' => $finalGrade,
-            'accuracy' => $accuracy,
-            'statusBadge' => $statusBadge,
-            'awardTitle' => $awardTitle,
-            'appreciationText' => $appreciationText,
-            'missionBreakdown' => $missionBreakdown,
+            'stagePreview' => $stagePreview,
+            'missionSummary' => $missionSummary,
+            'hasReflection' => $hasReflection,
+            'sessions' => $sessions,
+            'availableClasses' => $availableClasses,
+            'kelas' => $kelas,
+            'statusFilter' => $statusFilter,
+            'totalCompletedSessions' => $totalCompletedSessions,
+            'totalGradedSessions' => $totalGradedSessions,
+            'totalPendingGrade' => $totalPendingGrade,
+            'averageTeacherScore' => $averageTeacherScore,
         ]);
     }
 
-    /**
-     * Menampilkan Halaman Refleksi Siswa (wajib Misi 1–4 selesai & milik sesi siswa).
-     */
     public function showRefleksi(): View|RedirectResponse
     {
         $user = Auth::user();
         $session = $this->getCurrentOrLatestSession($user->id);
 
-        // Pastikan seluruh Misi 1–4 milik siswa pada sesi ini telah selesai
         $progressRecords = MissionProgress::where('game_session_id', $session->id)
             ->where('user_id', $user->id)
             ->whereIn('mission_number', [1, 2, 3, 4])
@@ -984,18 +949,14 @@ class MissionController extends Controller
             $record = $progressRecords->get($missionNo);
             if (!$record || $record->status !== 'completed') {
                 return redirect()->route("siswa.misi{$missionNo}")->withErrors([
-                    'mission_lock' => "Kamu harus menyelesaikan seluruh Misi 1 sampai Misi 4 sebelum membuka halaman Refleksi! (Misi {$missionNo} belum selesai)",
+                    'mission_lock' => "Selesaikan Misi {$missionNo} terlebih dahulu sebelum membuka halaman Refleksi.",
                 ]);
             }
         }
 
-        // Ambil refleksi yang sudah tersimpan milik siswa untuk sesi ini (jika sudah pernah dikirim)
         $existingReflection = Reflection::where('user_id', $user->id)
             ->where('game_session_id', $session->id)
             ->first();
-
-        $totalEarnedScore = (int) $progressRecords->sum('score');
-        $finalGrade = (int) round(($totalEarnedScore / 400) * 100);
 
         $m1Data = $progressRecords->get(1)->answer_data ?? [];
         $m2Data = $progressRecords->get(2)->answer_data ?? [];
@@ -1008,12 +969,10 @@ class MissionController extends Controller
                 'field' => 'misi1_reflection',
                 'badge_label' => 'MISI 1',
                 'steam_tag' => 'Math & Engineering',
-                'choice_badge' => isset($m1Data['option_name'], $m1Data['dimension'])
-                    ? "Pilihanmu: {$m1Data['option_name']} ({$m1Data['dimension']})"
-                    : 'Pilihanmu: Set Sedang (6m x 4m)',
-                'title' => 'MISI 1: UKURAN SET',
-                'question' => 'Mengapa kamu memilih ukuran properti tersebut dibandingkan pilihan ukuran lainnya?',
-                'placeholder' => 'Ketik alasanmu memilih ukuran set properti di sini...',
+                'choice_badge' => 'Rancanganmu: ' . ($m1Data['option_name'] ?? 'Set Panggung') . ' (' . ($m1Data['dimension'] ?? '6m x 4m') . ')',
+                'title' => 'MISI 1: UKURAN & KONSEP SET',
+                'question' => 'Mengapa kamu merancang ukuran dan konsep set properti tersebut untuk pertunjukanmu?',
+                'placeholder' => 'Jelaskan alasan ukuran dan proporsi ruang panggung yang kamu pilih...',
                 'saved_text' => $existingReflection?->misi1_reflection,
             ],
             [
@@ -1021,12 +980,10 @@ class MissionController extends Controller
                 'field' => 'misi2_reflection',
                 'badge_label' => 'MISI 2',
                 'steam_tag' => 'Arts & Engineering',
-                'choice_badge' => isset($m2Data['selected_option'], $m2Data['option_name'])
-                    ? "Pilihanmu: Opsi {$m2Data['selected_option']} ({$m2Data['option_name']})"
-                    : 'Pilihanmu: Opsi C (Segitiga)',
-                'title' => 'MISI 2: BLOCKING AKTOR',
-                'question' => 'Apa pertimbanganmu dalam menentukan formasi posisi aktor tersebut di atas panggung?',
-                'placeholder' => 'Ketik pertimbanganmu dalam mengatur posisi aktor di sini...',
+                'choice_badge' => 'Rancanganmu: ' . ($m2Data['option_name'] ?? 'Blocking Kustom'),
+                'title' => 'MISI 2: BLOCKING POSISI AKTOR',
+                'question' => 'Apa pertimbangan artistikmu dalam menempatkan posisi ketiga aktor di atas panggung?',
+                'placeholder' => 'Jelaskan alasan penempatan posisi aktor dan arah pandang penonton...',
                 'saved_text' => $existingReflection?->misi2_reflection,
             ],
             [
@@ -1034,12 +991,10 @@ class MissionController extends Controller
                 'field' => 'misi3_reflection',
                 'badge_label' => 'MISI 3',
                 'steam_tag' => 'Science & Engineering',
-                'choice_badge' => ($m3Data['selected_option'] ?? 'SPOTLIGHT') === 'SPOTLIGHT'
-                    ? 'Pilihanmu: Spotlight'
-                    : 'Pilihanmu: Wash Light',
-                'title' => 'MISI 3: JENIS LAMPU',
-                'question' => 'Mengapa jenis pencahayaan tersebut paling sesuai untuk adegan pada Misi 3?',
-                'placeholder' => 'Ketik alasanmu memilih jenis lampu panggung di sini...',
+                'choice_badge' => 'Rancanganmu: ' . ($m3Data['option_title'] ?? 'Spotlight') . ' (' . ($m3Data['focus_target_label'] ?? 'Aktor Utama') . ')',
+                'title' => 'MISI 3: JENIS & FOKUS LAMPU',
+                'question' => 'Mengapa teknik pencahayaan dan titik fokus lampu tersebut sesuai dengan adegan yang kamu rancang?',
+                'placeholder' => 'Jelaskan alasan pemilihan jenis dan fokus sorot lampu...',
                 'saved_text' => $existingReflection?->misi3_reflection,
             ],
             [
@@ -1047,12 +1002,10 @@ class MissionController extends Controller
                 'field' => 'misi4_reflection',
                 'badge_label' => 'MISI 4',
                 'steam_tag' => 'Science & Arts',
-                'choice_badge' => isset($m4Data['color_name'])
-                    ? "Pilihanmu: {$m4Data['color_name']}"
-                    : 'Pilihanmu: Biru',
-                'title' => 'MISI 4: WARNA LAMPU',
-                'question' => 'Bagaimana pengaruh warna cahaya yang kamu pilih terhadap suasana adegan?',
-                'placeholder' => 'Ketik penjelasanmu mengenai pengaruh warna cahaya di sini...',
+                'choice_badge' => 'Rancanganmu: ' . ($m4Data['color_name'] ?? 'Biru') . ' (' . ($m4Data['mood'] ?? 'Melankolis') . ')',
+                'title' => 'MISI 4: WARNA & SUASANA LAMPU',
+                'question' => 'Bagaimana warna cahaya yang kamu pilih memperkuat emosi atau suasana cerita?',
+                'placeholder' => 'Jelaskan pengaruh warna lampu terhadap suasana adegan...',
                 'saved_text' => $existingReflection?->misi4_reflection,
             ],
         ];
@@ -1060,15 +1013,11 @@ class MissionController extends Controller
         return view('siswa.refleksi', [
             'user' => $user,
             'session' => $session,
-            'finalGrade' => $finalGrade,
             'reflectionCards' => $reflectionCards,
             'existingReflection' => $existingReflection,
         ]);
     }
 
-    /**
-     * Memproses & menyimpan refleksi siswa ke database (1 kali per sesi permainan).
-     */
     public function submitRefleksi(Request $request): RedirectResponse
     {
         $validated = $request->validate([
@@ -1094,7 +1043,6 @@ class MissionController extends Controller
         $user = Auth::user();
         $session = $this->getCurrentOrLatestSession($user->id);
 
-        // Pastikan seluruh Misi 1–4 pada sesi milik siswa ini sudah selesai
         $completedCount = MissionProgress::where('game_session_id', $session->id)
             ->where('user_id', $user->id)
             ->whereIn('mission_number', [1, 2, 3, 4])
@@ -1107,13 +1055,12 @@ class MissionController extends Controller
             ]);
         }
 
-        // Cegah pengiriman refleksi berulang kali untuk sesi permainan yang sama
         $alreadySubmitted = Reflection::where('user_id', $user->id)
             ->where('game_session_id', $session->id)
             ->exists();
 
         if ($alreadySubmitted) {
-            return redirect()->route('siswa.refleksi')->with('info', 'Refleksi untuk sesi permainan ini sudah pernah dikirim dan tidak dapat dikirim ulang.');
+            return redirect()->route('siswa.refleksi')->with('info', 'Refleksi untuk rancangan panggung ini sudah dikirim kepada guru.');
         }
 
         Reflection::create([
@@ -1126,6 +1073,6 @@ class MissionController extends Controller
             'submitted_at' => now(),
         ]);
 
-        return redirect()->route('siswa.refleksi')->with('reflection_saved', 'Refleksi pembelajaran berhasil disimpan dan dikirim kepada guru!');
+        return redirect()->route('siswa.refleksi')->with('reflection_saved', 'Refleksi penyutradaraan berhasil disimpan dan dikirim untuk dinilai guru!');
     }
 }

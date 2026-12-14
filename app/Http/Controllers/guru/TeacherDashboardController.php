@@ -23,7 +23,7 @@ class TeacherDashboardController extends Controller
 
         $totalStudents = $students->count();
 
-        $activeTodayCount = $students->filter(function ($student) {
+        $activeTodayStudents = $students->filter(function ($student) {
             $hasSessionToday = $student->gameSessions->contains(function ($s) {
                 return ($s->updated_at && $s->updated_at->isToday())
                     || ($s->completed_at && $s->completed_at->isToday());
@@ -43,7 +43,7 @@ class TeacherDashboardController extends Controller
                 ? $latestSession->missionProgresses->keyBy('mission_number')
                 : collect();
 
-            $missionBadges = [];
+            $missionStatuses = [];
             $completedMissions = 0;
 
             for ($m = 1; $m <= 4; $m++) {
@@ -52,11 +52,8 @@ class TeacherDashboardController extends Controller
                 if ($status === 'completed') {
                     $completedMissions++;
                 }
-                $missionBadges[$m] = $status;
+                $missionStatuses[$m] = $status;
             }
-
-            $rawScore = (int) ($latestSession?->total_score ?? 0);
-            $finalScore = $latestSession ? min(100, (int) round(($rawScore / 400) * 100)) : null;
 
             $hasReflection = $latestSession
                 ? $student->reflections->where('game_session_id', $latestSession->id)->isNotEmpty()
@@ -72,40 +69,36 @@ class TeacherDashboardController extends Controller
                 'id' => $student->id,
                 'name' => $student->name,
                 'username' => $student->username,
-                'class_label' => $student->class_name ?? $student->kelas ?? 'Umum',
-                'mission_badges' => $missionBadges,
+                'class_label' => $student->kelas ?: 'Umum',
+                'mission_statuses' => $missionStatuses,
                 'completed_missions' => $completedMissions,
                 'all_completed' => $completedMissions === 4,
-                'final_score' => $finalScore,
-                'raw_score' => $rawScore,
+                'teacher_score' => $latestSession?->teacher_score,
                 'has_reflection' => $hasReflection,
                 'last_activity_at' => $lastActivityAt,
             ];
         });
 
-        $scoredStudents = $studentRows->whereNotNull('final_score');
-        $averageGrade = $scoredStudents->count() > 0
-            ? round($scoredStudents->avg('final_score'), 1)
-            : 0;
+        $gradedScores = $studentRows->pluck('teacher_score')->filter(fn ($v) => !is_null($v));
+        $gradedCount = $gradedScores->count();
+        $averageClassGrade = $gradedCount > 0 ? round($gradedScores->avg(), 1) : null;
 
-        if ($scoredStudents->count() === 0) {
-            $gradeCategory = 'Belum Ada Nilai';
-        } elseif ($averageGrade >= 85) {
-            $gradeCategory = 'Sangat Baik';
-        } elseif ($averageGrade >= 70) {
-            $gradeCategory = 'Baik';
-        } elseif ($averageGrade >= 55) {
-            $gradeCategory = 'Cukup';
+        if ($averageClassGrade === null) {
+            $gradeCategory = 'Menunggu Penilaian Guru';
+        } elseif ($averageClassGrade >= 85) {
+            $gradeCategory = 'Kategori: Sangat Baik';
+        } elseif ($averageClassGrade >= 70) {
+            $gradeCategory = 'Kategori: Baik';
         } else {
-            $gradeCategory = 'Perlu Bimbingan';
+            $gradeCategory = 'Kategori: Perlu Bimbingan';
         }
 
         $tuntasCount = $studentRows->where('all_completed', true)->count();
-        $completionPercent = $totalStudents > 0
+        $completionPercentage = $totalStudents > 0
             ? (int) round(($tuntasCount / $totalStudents) * 100)
             : 0;
 
-        $submittedReflectionsCount = Reflection::count();
+        $totalReflectionsSubmitted = Reflection::whereHas('user', fn ($q) => $q->where('role', 'siswa'))->count();
 
         $recentActivities = $studentRows
             ->sortByDesc(fn ($row) => $row['last_activity_at']?->timestamp ?? 0)
@@ -119,17 +112,16 @@ class TeacherDashboardController extends Controller
             4 => 'Misi 4 (Warna Lampu)',
         ];
 
-        $allMissionProgress = MissionProgress::all();
-        $totalSessionsCount = max(1, GameSession::count());
+        $totalSessionsCount = max(1, GameSession::whereHas('user', fn ($q) => $q->where('role', 'siswa'))->count());
 
         $missionPerformance = [];
         foreach ($missionMeta as $num => $label) {
-            $completedForMission = $allMissionProgress
-                ->where('mission_number', $num)
+            $completedForMission = MissionProgress::where('mission_number', $num)
                 ->where('status', 'completed')
+                ->whereHas('user', fn ($q) => $q->where('role', 'siswa'))
                 ->count();
 
-            $percent = $allMissionProgress->count() > 0
+            $percent = $totalStudents > 0
                 ? min(100, (int) round(($completedForMission / $totalSessionsCount) * 100))
                 : 0;
 
@@ -137,18 +129,20 @@ class TeacherDashboardController extends Controller
                 'number' => $num,
                 'label' => $label,
                 'percent' => $percent,
+                'percentage' => $percent,
             ];
         }
 
         return view('guru.dashboard', [
             'teacher' => $teacher,
             'totalStudents' => $totalStudents,
-            'activeTodayCount' => $activeTodayCount,
-            'averageGrade' => $averageGrade,
+            'activeTodayStudents' => $activeTodayStudents,
+            'averageClassGrade' => $averageClassGrade,
+            'gradedCount' => $gradedCount,
             'gradeCategory' => $gradeCategory,
             'tuntasCount' => $tuntasCount,
-            'completionPercent' => $completionPercent,
-            'submittedReflectionsCount' => $submittedReflectionsCount,
+            'completionPercentage' => $completionPercentage,
+            'totalReflectionsSubmitted' => $totalReflectionsSubmitted,
             'recentActivities' => $recentActivities,
             'missionPerformance' => $missionPerformance,
         ]);

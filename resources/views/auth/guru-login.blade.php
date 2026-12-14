@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Portal Guru &mdash; Theater Director</title>
+    <title>Portal Guru &mdash; Di Balik Tirai</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -49,7 +49,7 @@
                 </div>
                 <div>
                     <p class="text-[10px] tracking-[0.2em] uppercase text-amber-300/80 font-semibold">STEAM Education Game</p>
-                    <h1 class="font-theater text-lg md:text-xl font-bold tracking-wider text-white">THEATER DIRECTOR</h1>
+                    <h1 class="font-theater text-lg md:text-xl font-bold tracking-wider text-white">Di Balik Tirai</h1>
                 </div>
             </div>
 

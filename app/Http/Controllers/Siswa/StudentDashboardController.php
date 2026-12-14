@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Siswa;
 use App\Http\Controllers\Controller;
 use App\Models\GameSession;
 use App\Models\MissionProgress;
+use App\Models\Reflection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -13,37 +14,29 @@ use Illuminate\View\View;
 
 class StudentDashboardController extends Controller
 {
-    /**
-     * Menampilkan halaman Dashboard Siswa dengan data nyata milik user yang sedang login.
-     */
     public function index(Request $request): View
     {
         $user = Auth::user();
 
-        // Ambil seluruh riwayat sesi milik siswa ini saja (urut dari sesi 1 ke terbaru)
         $allSessions = GameSession::where('user_id', $user->id)
             ->orderBy('session_number')
             ->get();
 
-        // Ambil 7 sesi terakhir untuk ditampilkan di grafik batang
         $recentSessions = $allSessions->take(-7)->values();
 
-        // Ambil sesi aktif (in_progress) jika ada, jika tidak ambil sesi terakhir siswa
         $currentSession = GameSession::where('user_id', $user->id)
             ->where('status', 'in_progress')
             ->latest('session_number')
             ->first()
             ?? $allSessions->last();
 
-        // Definisi 4 misi standar Theater Director
         $missionDefinitions = [
-            1 => ['title' => 'MISI 1: Ukuran Set', 'icon' => 'dimension'],
-            2 => ['title' => 'MISI 2: Blocking Aktor', 'icon' => 'blocking'],
-            3 => ['title' => 'MISI 3: Jenis Lampu', 'icon' => 'light_type'],
-            4 => ['title' => 'MISI 4: Warna Lampu', 'icon' => 'light_color'],
+            1 => ['title' => 'MISI 1: Ukuran Set', 'subtitle' => 'Dimensi & Proporsi Panggung'],
+            2 => ['title' => 'MISI 2: Blocking Aktor', 'subtitle' => 'Tata Letak Posisi Pemain'],
+            3 => ['title' => 'MISI 3: Jenis Lampu', 'subtitle' => 'Teknik Fokus Pencahayaan'],
+            4 => ['title' => 'MISI 4: Warna Lampu', 'subtitle' => 'Atmosfer & Suasana Adegan'],
         ];
 
-        // Ambil progres misi dari sesi saat ini (hanya milik user ini)
         $progressMap = collect();
         if ($currentSession) {
             $progressMap = MissionProgress::where('game_session_id', $currentSession->id)
@@ -52,19 +45,12 @@ class StudentDashboardController extends Controller
                 ->keyBy('mission_number');
         }
 
-        // Susun array 4 misi lengkap dengan status dari database
         $missions = [];
         $completedCount = 0;
 
         foreach ($missionDefinitions as $number => $meta) {
             $record = $progressMap->get($number);
-
-            if ($record) {
-                $status = $record->status; // completed | in_progress | locked
-            } else {
-                // Jika siswa belum punya sesi sama sekali, Misi 1 siap dimulai, Misi 2-4 terkunci
-                $status = ($number === 1) ? 'in_progress' : 'locked';
-            }
+            $status = $record ? $record->status : ($number === 1 ? 'in_progress' : 'locked');
 
             if ($status === 'completed') {
                 $completedCount++;
@@ -73,46 +59,65 @@ class StudentDashboardController extends Controller
             $missions[] = [
                 'number' => $number,
                 'title' => $meta['title'],
-                'icon' => $meta['icon'],
+                'subtitle' => $meta['subtitle'],
                 'status' => $status,
-                'score' => $record->score ?? 0,
+                'summary' => $this->extractChoiceSummary($number, $record?->answer_data),
             ];
         }
 
-        // Skor & akurasi terbaru dari database (0 jika siswa belum pernah bermain)
-        $latestScore = $currentSession?->total_score ?? 0;
-        $latestAccuracy = $currentSession?->accuracy_percentage ?? 0;
-        $maxChartScore = max(1000, $recentSessions->max('total_score') ?? 1000);
+        $hasReflection = false;
+        if ($currentSession) {
+            $hasReflection = Reflection::where('game_session_id', $currentSession->id)
+                ->where('user_id', $user->id)
+                ->exists();
+        }
+
+        $latestGradedSession = GameSession::where('user_id', $user->id)
+            ->whereNotNull('teacher_score')
+            ->latest('graded_at')
+            ->latest('session_number')
+            ->first();
 
         return view('siswa.dashboard', [
             'user' => $user,
             'missions' => $missions,
             'completedCount' => $completedCount,
             'totalMissions' => 4,
-            'latestScore' => $latestScore,
-            'latestAccuracy' => $latestAccuracy,
-            'recentSessions' => $recentSessions,
-            'maxChartScore' => $maxChartScore,
             'currentSession' => $currentSession,
+            'totalSessionsCount' => $allSessions->count(),
+            'recentSessions' => $recentSessions,
+            'hasReflection' => $hasReflection,
+            'latestGrade' => $latestGradedSession?->teacher_score ?? $currentSession?->teacher_score,
+            'latestFeedback' => $latestGradedSession?->teacher_feedback ?? $currentSession?->teacher_feedback,
         ]);
     }
 
-    /**
-     * Memulai permainan baru atau memulai ulang sesi dari Misi 1 (tanpa menghapus riwayat sesi lama).
-     */
+    private function extractChoiceSummary(int $missionNumber, ?array $answerData): ?string
+    {
+        if (!$answerData) {
+            return null;
+        }
+
+        return match ($missionNumber) {
+            1 => trim(($answerData['option_name'] ?? 'Set Kustom') . (!empty($answerData['dimension']) ? ' (' . $answerData['dimension'] . ')' : '')),
+            2 => $answerData['option_name'] ?? 'Formasi Aktor Kustom',
+            3 => $answerData['option_title'] ?? 'Pencahayaan Kustom',
+            4 => trim(($answerData['color_name'] ?? 'Warna Kustom') . (!empty($answerData['mood']) ? ' — ' . $answerData['mood'] : '')),
+            default => null,
+        };
+    }
+
     public function startGame(Request $request): RedirectResponse
     {
         $user = Auth::user();
         $forceRestart = $request->boolean('restart');
 
-        // Jika siswa menekan "Mulai Ulang Permainan", tandai sesi in_progress lama sebagai abandoned
         if ($forceRestart) {
             GameSession::where('user_id', $user->id)
                 ->where('status', 'in_progress')
                 ->update(['status' => 'abandoned']);
         }
 
-        // Cek apakah sudah ada sesi yang sedang berjalan milik siswa ini
         $activeSession = GameSession::where('user_id', $user->id)
             ->where('status', 'in_progress')
             ->first();
@@ -142,7 +147,6 @@ class StudentDashboardController extends Controller
             });
         }
 
-        // Arahkan langsung ke halaman Misi 1
         return redirect()->route('siswa.misi1');
     }
 }

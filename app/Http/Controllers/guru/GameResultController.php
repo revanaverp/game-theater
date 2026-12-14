@@ -4,116 +4,148 @@ namespace App\Http\Controllers\Guru;
 
 use App\Http\Controllers\Controller;
 use App\Models\GameSession;
+use App\Models\Reflection;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
 class GameResultController extends Controller
 {
-    public function index(Request $request): View
+    public function hasilIndex(Request $request): View
     {
-        $search = trim((string) $request->input('q', ''));
-        $classFilter = trim((string) $request->input('kelas', ''));
-        $statusFilter = trim((string) $request->input('status', ''));
+        $kelas = trim((string) $request->query('kelas', ''));
+        $statusFilter = trim((string) $request->query('status', ''));
 
-        $sessionsQuery = GameSession::with(['user', 'missionProgresses', 'reflection'])
-            ->whereHas('user', function ($q) use ($search, $classFilter) {
-                $q->where('role', 'siswa');
+        $availableClasses = User::where('role', 'siswa')
+            ->whereNotNull('kelas')
+            ->where('kelas', '!=', '')
+            ->distinct()
+            ->orderBy('kelas')
+            ->pluck('kelas');
 
-                if ($search !== '') {
-                    $like = '%' . mb_strtolower($search) . '%';
-                    $q->where(function ($sub) use ($like) {
-                        $sub->whereRaw('LOWER(name) LIKE ?', [$like])
-                            ->orWhereRaw('LOWER(username) LIKE ?', [$like])
-                            ->orWhereRaw('LOWER(COALESCE(kelas, "")) LIKE ?', [$like]);
-                    });
-                }
+        $query = GameSession::with([
+            'user:id,name,username,kelas',
+            'missionProgresses',
+            'reflection',
+        ])->whereHas('user', fn ($q) => $q->where('role', 'siswa'));
 
-                if ($classFilter !== '') {
-                    $q->where('kelas', $classFilter);
-                }
-            })
-            ->orderByDesc('updated_at');
-
-        $allMatching = $sessionsQuery->get();
-
-        $rows = $allMatching->map(function (GameSession $session) {
-            $progressMap = $session->missionProgresses->keyBy('mission_number');
-
-            $missionScores = [];
-            $missionStatuses = [];
-            $missionChoices = [];
-            $completedCount = 0;
-
-            for ($m = 1; $m <= 4; $m++) {
-                $mp = $progressMap->get($m);
-                $st = $mp?->status ?? 'locked';
-                $sc = (int) ($mp?->score ?? 0);
-                $ans = $mp?->answer_data ?? [];
-
-                if ($st === 'completed') {
-                    $completedCount++;
-                }
-
-                $missionScores[$m] = $sc;
-                $missionStatuses[$m] = $st;
-                $missionChoices[$m] = $ans['selected_option'] ?? ($ans['option_name'] ?? ($ans['color_name'] ?? '-'));
-            }
-
-            $totalScore = (int) ($session->total_score ?? array_sum($missionScores));
-            $finalGrade = min(100, (int) round(($totalScore / 400) * 100));
-            $isCompletedAll = ($completedCount === 4) || ($session->status === 'completed');
-
-            return [
-                'session_id' => $session->id,
-                'session_number' => $session->session_number,
-                'student_name' => $session->user?->name ?? 'Siswa',
-                'username' => $session->user?->username ?? '-',
-                'class_label' => $session->user?->kelas ?: 'Umum',
-                'mission_scores' => $missionScores,
-                'mission_statuses' => $missionStatuses,
-                'mission_choices' => $missionChoices,
-                'completed_count' => $completedCount,
-                'is_completed_all' => $isCompletedAll,
-                'session_status' => $session->status,
-                'total_score' => $totalScore,
-                'final_grade' => $finalGrade,
-                'accuracy' => (int) round($session->accuracy_percentage ?? 0),
-                'has_reflection' => $session->reflection !== null,
-                'completed_at' => $session->completed_at,
-                'updated_at' => $session->updated_at,
-            ];
-        });
-
-        if ($statusFilter === 'tuntas') {
-            $rows = $rows->where('is_completed_all', true)->values();
-        } elseif ($statusFilter === 'berjalan') {
-            $rows = $rows->where('is_completed_all', false)->values();
+        if ($kelas !== '') {
+            $query->whereHas('user', fn ($q) => $q->where('kelas', $kelas));
         }
 
-        $totalSessions = $rows->count();
-        $completedSessionsCount = $rows->where('is_completed_all', true)->count();
-        $avgGrade = $totalSessions > 0 ? round($rows->avg('final_grade'), 1) : 0;
-        $avgAccuracy = $totalSessions > 0 ? round($rows->avg('accuracy'), 1) : 0;
+        if ($statusFilter === 'graded') {
+            $query->whereNotNull('teacher_score');
+        } elseif ($statusFilter === 'all') {
+            // Tampilkan semua status karya
+        } elseif ($statusFilter === 'completed') {
+            $query->where('status', 'completed');
+        } elseif ($statusFilter === 'in_progress') {
+            $query->where('status', 'in_progress');
+        } else {
+            // Default & 'ungraded': hanya tampilkan karya yang belum dinilai guru
+            $statusFilter = 'ungraded';
+            $query->whereNull('teacher_score');
+        }
 
-        $classList = GameSession::with('user')
-            ->whereHas('user', fn ($q) => $q->where('role', 'siswa'))
-            ->get()
-            ->map(fn ($s) => $s->user?->kelas)
-            ->filter(fn ($k) => !is_null($k) && trim((string) $k) !== '')
-            ->unique()
-            ->sort()
-            ->values();
+        $sessions = $query->orderByDesc('updated_at')->paginate(12)->withQueryString();
+
+        $completedBase = GameSession::where('status', 'completed')
+            ->whereHas('user', fn ($q) => $q->where('role', 'siswa'));
+
+        $totalCompletedSessions = (clone $completedBase)->count();
+        $totalGradedSessions = (clone $completedBase)->whereNotNull('teacher_score')->count();
+        $totalPendingGrade = (clone $completedBase)->whereNull('teacher_score')->count();
+        $averageTeacherScore = $totalGradedSessions > 0
+            ? (int) round((clone $completedBase)->whereNotNull('teacher_score')->avg('teacher_score'))
+            : null;
 
         return view('guru.hasil.index', [
-            'rows' => $rows,
-            'totalSessions' => $totalSessions,
-            'completedSessionsCount' => $completedSessionsCount,
-            'avgGrade' => $avgGrade,
-            'avgAccuracy' => $avgAccuracy,
-            'classList' => $classList,
-            'search' => $search,
-            'classFilter' => $classFilter,
+            'sessions' => $sessions,
+            'availableClasses' => $availableClasses,
+            'kelas' => $kelas,
             'statusFilter' => $statusFilter,
+            'totalCompletedSessions' => $totalCompletedSessions,
+            'totalGradedSessions' => $totalGradedSessions,
+            'totalPendingGrade' => $totalPendingGrade,
+            'averageTeacherScore' => $averageTeacherScore,
+        ]);
+    }
+
+    public function gradeSession(Request $request, GameSession $session): RedirectResponse
+    {
+        $validated = $request->validate([
+            'teacher_score' => ['required', 'integer', 'min:0', 'max:100'],
+            'teacher_feedback' => ['nullable', 'string', 'max:1000'],
+        ], [
+            'teacher_score.required' => 'Nilai karya panggung wajib diisi (0–100).',
+            'teacher_score.integer' => 'Nilai harus berupa angka bulat.',
+            'teacher_score.min' => 'Nilai minimal adalah 0.',
+            'teacher_score.max' => 'Nilai maksimal adalah 100.',
+        ]);
+
+        $session->update([
+            'teacher_score' => (int) $validated['teacher_score'],
+            'teacher_feedback' => $validated['teacher_feedback'] ? trim($validated['teacher_feedback']) : null,
+            'graded_at' => now(),
+            'graded_by' => Auth::id(),
+        ]);
+
+        return redirect()
+            ->route('guru.hasil.index', array_filter([
+                'kelas' => $request->query('kelas'),
+                'status' => $request->query('status'),
+            ]))
+            ->with('status', "Nilai karya {$session->user?->name} (Rancangan #{$session->session_number}) berhasil disimpan: {$validated['teacher_score']}/100.");
+    }
+
+    public function refleksiIndex(Request $request): View
+    {
+        $kelas = trim((string) $request->query('kelas', ''));
+        $statusFilter = trim((string) $request->query('status', ''));
+
+        $availableClasses = User::where('role', 'siswa')
+            ->whereNotNull('kelas')
+            ->where('kelas', '!=', '')
+            ->distinct()
+            ->orderBy('kelas')
+            ->pluck('kelas');
+
+        $studentsQuery = User::where('role', 'siswa')
+            ->with([
+                'reflections' => fn ($q) => $q->latest('submitted_at'),
+                'gameSessions' => fn ($q) => $q->with('missionProgresses')->latest('session_number'),
+            ])
+            ->orderBy('kelas')
+            ->orderBy('name');
+
+        if ($kelas !== '') {
+            $studentsQuery->where('kelas', $kelas);
+        }
+
+        if ($statusFilter === 'submitted') {
+            $studentsQuery->whereHas('reflections');
+        } elseif ($statusFilter === 'pending') {
+            $studentsQuery->whereDoesntHave('reflections');
+        }
+
+        $students = $studentsQuery->paginate(10)->withQueryString();
+
+        $totalSiswa = User::where('role', 'siswa')->count();
+        $submittedStudentsCount = User::where('role', 'siswa')->whereHas('reflections')->count();
+        $pendingStudentsCount = max(0, $totalSiswa - $submittedStudentsCount);
+        $totalReflectionsCount = Reflection::whereHas('user', fn ($q) => $q->where('role', 'siswa'))->count();
+
+        return view('guru.refleksi.index', [
+            'students' => $students,
+            'availableClasses' => $availableClasses,
+            'kelas' => $kelas,
+            'statusFilter' => $statusFilter,
+            'totalSiswa' => $totalSiswa,
+            'submittedStudentsCount' => $submittedStudentsCount,
+            'pendingStudentsCount' => $pendingStudentsCount,
+            'totalReflectionsCount' => $totalReflectionsCount,
         ]);
     }
 }

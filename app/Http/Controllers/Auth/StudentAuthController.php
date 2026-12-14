@@ -12,6 +12,9 @@ use Illuminate\View\View;
 
 class StudentAuthController extends Controller
 {
+    /**
+     * Menampilkan halaman login siswa.
+     */
     public function showLoginForm(): View|RedirectResponse
     {
         if (Auth::check() && Auth::user()->isSiswa()) {
@@ -21,6 +24,9 @@ class StudentAuthController extends Controller
         return view('auth.siswa-login');
     }
 
+    /**
+     * Memproses autentikasi login siswa.
+     */
     public function login(Request $request): RedirectResponse
     {
         $credentials = $request->validate([
@@ -60,6 +66,64 @@ class StudentAuthController extends Controller
         return redirect()->intended(route('siswa.dashboard'));
     }
 
+    /**
+     * Menampilkan halaman pendaftaran (register) akun siswa.
+     */
+    public function showRegisterForm(): View|RedirectResponse
+    {
+        if (Auth::check() && Auth::user()->isSiswa()) {
+            return redirect()->route('siswa.dashboard');
+        }
+
+        return view('auth.siswa-register');
+    }
+
+    /**
+     * Memproses pendaftaran akun siswa baru ke database.
+     */
+    public function register(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'username' => ['required', 'string', 'max:60', 'alpha_dash', 'unique:users,username'],
+            'kelas' => ['nullable', 'string', 'max:50'],
+            'email' => ['nullable', 'email', 'max:150', 'unique:users,email'],
+            'password' => ['required', 'string', 'min:6', 'confirmed'],
+        ], [
+            'name.required' => 'Nama lengkap wajib diisi.',
+            'username.required' => 'Username wajib diisi.',
+            'username.alpha_dash' => 'Username hanya boleh berisi huruf, angka, tanda hubung (-), atau garis bawah (_).',
+            'username.unique' => 'Username tersebut sudah digunakan, silakan pilih yang lain.',
+            'email.email' => 'Format email tidak valid.',
+            'email.unique' => 'Email tersebut sudah terdaftar.',
+            'password.required' => 'Password wajib diisi.',
+            'password.min' => 'Password minimal 6 karakter.',
+            'password.confirmed' => 'Konfirmasi password tidak cocok.',
+        ]);
+
+        $username = trim($validated['username']);
+        $email = !empty($validated['email'])
+            ? trim($validated['email'])
+            : strtolower($username) . '@siswa.theater.local';
+
+        $user = User::create([
+            'name' => trim($validated['name']),
+            'username' => $username,
+            'email' => $email,
+            'role' => 'siswa',
+            'kelas' => !empty($validated['kelas']) ? trim($validated['kelas']) : null,
+            'password' => $validated['password'],
+        ]);
+
+        Auth::login($user);
+        $request->session()->regenerate();
+
+        return redirect()->route('siswa.dashboard')->with('info', 'Selamat datang di panggung, ' . $user->name . '! Akunmu berhasil didaftarkan.');
+    }
+
+    /**
+     * Memproses logout siswa.
+     */
     public function logout(Request $request): RedirectResponse
     {
         Auth::logout();

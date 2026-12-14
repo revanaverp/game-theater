@@ -18,12 +18,21 @@ class GameSession extends Model
         'total_score',
         'accuracy_percentage',
         'status',
+        'teacher_score',
+        'teacher_feedback',
+        'graded_at',
+        'graded_by',
         'completed_at',
     ];
 
     protected function casts(): array
     {
         return [
+            'session_number' => 'integer',
+            'total_score' => 'integer',
+            'accuracy_percentage' => 'float',
+            'teacher_score' => 'integer',
+            'graded_at' => 'datetime',
             'completed_at' => 'datetime',
         ];
     }
@@ -41,5 +50,10 @@ class GameSession extends Model
     public function reflection(): HasOne
     {
         return $this->hasOne(Reflection::class);
+    }
+
+    public function grader(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'graded_by');
     }
 }
